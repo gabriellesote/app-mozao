@@ -8,7 +8,7 @@ import { PALS } from '../theme.js';
 import * as D from '../data.js';
 import { fmtLong, dateBR, parseDateBR, birthdayError, nickOf } from '../util.js';
 import { runningVersion } from '../updater.js';
-import { isNative, notifStatus, askNotifPermission, openExactSetting, testNotif } from '../native.js';
+import { isNative, notifStatus, askNotifPermission, openExactSetting, testNotif, pushActive } from '../native.js';
 import { keyboardOn, setKeyboardOn } from '../Teclado.jsx';
 import { Px } from '../regicons.jsx';
 
@@ -160,7 +160,7 @@ export function Avisos({ ctx }) {
           );
         })}
     </div>
-    <span class="hint" style={{ textAlign: 'center' }}>recadinhos, cutucões, cartas e vales de {ctx.pNick} por enquanto só avisam com o Ganka aberto ou recém-minimizado</span>
+    <span class="hint" style={{ textAlign: 'center' }}>{pushActive() ? 'recadinhos, cutucões, cartas e vales de ' + ctx.pNick + ' chegam mesmo com o Ganka fechado' : 'recadinhos, cutucões, cartas e vales de ' + ctx.pNick + ' só avisam com o Ganka aberto ou recém-minimizado'}{pushActive() && ctx.partner && !ctx.partner.push ? '. Pra ' + ctx.pNick + ' receber os seus, falta instalar e abrir a versão nova no outro celular' : ''}</span>
     </>
   );
 }

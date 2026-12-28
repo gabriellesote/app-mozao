@@ -8,7 +8,7 @@ import { Clipboard } from '@capacitor/clipboard';
 import { Haptics } from '@capacitor/haptics';
 import { LocalNotifications } from '@capacitor/local-notifications';
 import { PushNotifications } from '@capacitor/push-notifications';
-import { PUSH } from './version.js';
+import { PUSH, AVISOS_URL } from './version.js';
 
 export const isNative = Capacitor.isNativePlatform();
 
@@ -105,7 +105,7 @@ export function onOpenScreen(cb) {
   return () => { openCb = null; };
 }
 export function startPush(onToken) {
-  if (!isNative || !PUSH) return () => {};
+  if (!isNative || !PUSH || !AVISOS_URL) return () => {};
   const hs = [
     PushNotifications.addListener('registration', (t) => { pushOk = true; onToken(t.value); }),
     PushNotifications.addListener('registrationError', (e) => console.warn('push', e)),

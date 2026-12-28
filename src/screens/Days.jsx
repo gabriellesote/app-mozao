@@ -282,7 +282,8 @@ export function Lembretes({ ctx }) {
     const [hh, mm] = (f.time || '09:00').split(':').map(Number), when = parseKey(f.date);
     when.setHours(hh, mm);
     if (when.getTime() <= Date.now()) return toast('esse horário já passou. Escolhe um mais pra frente');
-    await D.patchCouple({ ['rems.' + D.newKey()]: { text: f.text.trim(), to: f.to, from: myId, date: f.date, time: f.time || '09:00', done: false, at: Date.now() } });
+    const id = D.newKey();
+    await D.patchCouple({ ['rems.' + id]: { text: f.text.trim(), to: f.to, from: myId, date: f.date, time: f.time || '09:00', done: false, at: Date.now() } }, f.to === myId ? null : ['rems', id]);
     setF({ ...f, text: '' });
   };
   return (

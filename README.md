@@ -62,9 +62,10 @@ Com eles, todo APK sai com a mesma chave e instala por cima do anterior. Sem ele
 
 ## Avisos com o app fechado
 
-Quem avisa é o Firebase: a pasta `functions/` roda no servidor e manda a notificação pro celular do outro. Pra ligar:
+Quem avisa é o Firebase Cloud Messaging (grátis). Como o plano sem cartão do Firebase não roda código, quem manda o aviso é um script do Google Apps Script, em `servidor/`. O app chama o script depois de gravar algo novo; o script lê o item com o login de quem mandou e avisa o outro celular. Nenhuma chave fica no repositório.
 
 1. No console do Firebase, registre um app **Android** com o pacote `com.gabriellesote.ganka` e salve o `google-services.json` em `android/app/`.
-2. Passe o projeto pro plano Blaze (o Cloud Functions exige) e crie um alerta de orçamento.
-3. Confira se a região em `functions/index.js` é a mesma do banco Firestore e rode `npx firebase-tools deploy --only functions --project ganka-baf2c`.
-4. Troque `PUSH` pra `true` em `src/version.js` e publique uma versão nova.
+2. Em https://script.google.com, com a conta dona do Firebase, crie um projeto e cole `servidor/Avisos.gs` e `servidor/appsscript.json`.
+3. Rode a função `testar`, autorize e veja se aparece "TUDO CERTO".
+4. **Implantar → Nova implantação → App da Web** (executar como você, acesso de qualquer pessoa) e copie o endereço.
+5. Cole em `AVISOS_URL`, em `src/version.js`, e publique uma versão nova.

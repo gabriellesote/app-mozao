@@ -12,6 +12,7 @@ import {
   serverTimestamp, Timestamp, increment, deleteField, query, orderBy, limit
 } from 'firebase/firestore';
 import cfg from './firebase-config.js';
+import { AVISOS_URL } from './version.js';
 import { SEED_ACH, SEED_BUCKET, SEED_EVENTS } from './seed.js';
 import { uid as newId, dkey } from './util.js';
 
@@ -188,24 +189,33 @@ export function reconnect() {
   if (!reconnecting) reconnecting = disableNetwork(db).catch(() => {}).then(() => enableNetwork(db)).catch(() => {}).then(() => { reconnecting = null; });
   return reconnecting;
 }
-// patch com caminhos tipo "places.abc": {...}
-export const patchCouple = (patch) => soon(updateDoc(cdoc(), patch));
+// Depois que a gravação chega no banco, pede pro servidor avisar o celular do outro (servidor/Avisos.gs).
+// Sem internet, a gravação espera a conexão voltar, e o aviso vai junto. Se ele falhar, o recado já está salvo.
+function tell(write, tipo, id) {
+  if (AVISOS_URL) write.then(async () => {
+    const t = await auth.currentUser.getIdToken();
+    await fetch(AVISOS_URL, { method: 'POST', mode: 'no-cors', keepalive: true, body: JSON.stringify({ t, tipo, id: String(id) }) });
+  }).catch(() => {});
+  return write;
+}
+// patch com caminhos tipo "places.abc": {...}. aviso: [tipo, id] quando o outro precisa saber
+export const patchCouple = (patch, aviso) => { const w = updateDoc(cdoc(), patch); return soon(aviso ? tell(w, ...aviso) : w); };
 export const delField = deleteField;
 export const inc = increment;
 export const newKey = newId;
 
 export async function sendLove(text) {
-  const me = currentUid(), today = dkey();
-  return soon(Promise.all([
-    addDoc(collection(db, 'couples', CID, 'love'), { from: me, text: (text || '').trim().slice(0, 140), at: Date.now(), day: today }),
-    updateDoc(cdoc(), { ['counts.' + me + '.' + today]: increment(1), lastLove: { from: me, text: (text || '').trim().slice(0, 140), at: Date.now() } })
-  ]));
+  const me = currentUid(), today = dkey(), at = Date.now();
+  return soon(tell(Promise.all([
+    addDoc(collection(db, 'couples', CID, 'love'), { from: me, text: (text || '').trim().slice(0, 140), at, day: today }),
+    updateDoc(cdoc(), { ['counts.' + me + '.' + today]: increment(1), lastLove: { from: me, text: (text || '').trim().slice(0, 140), at } })
+  ]), 'love', at));
 }
 export function watchLove(cb) {
   const q = query(collection(db, 'couples', CID, 'love'), orderBy('at', 'desc'), limit(40));
   return onSnapshot(q, (s) => cb(s.docs.map((d) => ({ id: d.id, ...d.data() }))), () => cb([]));
 }
-export const poke = () => soon(updateDoc(cdoc(), { poke: { from: currentUid(), at: Date.now() } }));
+export const poke = () => { const at = Date.now(); return soon(tell(updateDoc(cdoc(), { poke: { from: currentUid(), at } }), 'poke', at)); };
 
 // fotos ficam como imagem comprimida dentro de documentos (cabe no plano grátis)
 export function watchPhotos(cb) {

@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "923887822557",
+    "project_id": "ganka-baf2c",
+    "storage_bucket": "ganka-baf2c.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:923887822557:android:b5d9a3cf69b7873d4f5d34",
+        "android_client_info": {
+          "package_name": "com.gabriellesote.ganka"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBdgtiNcdbbTh76uLUedu3P1B3R6XQtiV0"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

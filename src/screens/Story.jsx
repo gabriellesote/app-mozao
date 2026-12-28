@@ -204,7 +204,7 @@ export function Cartas({ ctx }) {
     if (!w.title.trim() || !w.text.trim()) return;
     if (w.unlockAt === null) return toast('confere a data: dia, mês e ano, ou deixa vazio');
     const id = w.id || D.newKey();
-    await D.patchCouple({ ['letters.' + id]: { title: w.title.trim(), text: w.text.trim(), unlockAt: w.unlockAt || '', from: myId, to: pId, at: w.at || Date.now() } });
+    await D.patchCouple({ ['letters.' + id]: { title: w.title.trim(), text: w.text.trim(), unlockAt: w.unlockAt || '', from: myId, to: pId, at: w.at || Date.now() } }, w.id ? null : ['letters', id]);
     setW(null); setTab('eu');
   };
   return (
@@ -272,7 +272,8 @@ export function Vales({ ctx }) {
   const list = all.filter((v) => (tab === 'pra' ? v.to === myId : v.from === myId));
   const save = async () => {
     if (!w.title.trim()) return;
-    await D.patchCouple({ ['vales.' + D.newKey()]: { title: w.title.trim(), desc: w.desc.trim(), from: myId, to: pId, at: Date.now(), redeemedAt: 0 } });
+    const id = D.newKey();
+    await D.patchCouple({ ['vales.' + id]: { title: w.title.trim(), desc: w.desc.trim(), from: myId, to: pId, at: Date.now(), redeemedAt: 0 } }, ['vales', id]);
     setW(null); setTab('eu');
   };
   return (
@@ -291,7 +292,7 @@ export function Vales({ ctx }) {
               <span class="h" style={{ fontSize: 16, fontWeight: 700, lineHeight: 1.2 }}>{v.title}</span>
               {v.desc && <span style={{ fontSize: 12.5, fontWeight: 600, lineHeight: 1.35 }}>{v.desc}</span>}
               {v.at > 0 && <span style={{ fontSize: 12, color: 'var(--muted)' }}>criado em {fmtWhen(v.at)}</span>}
-              {tab === 'pra' && !used && <button class="btn sm flat" style={{ alignSelf: 'flex-start', marginTop: 4, height: 36, borderRadius: 99 }} onClick={() => D.patchCouple({ ['vales.' + v.id + '.redeemedAt']: Date.now() })}>resgatar</button>}
+              {tab === 'pra' && !used && <button class="btn sm flat" style={{ alignSelf: 'flex-start', marginTop: 4, height: 36, borderRadius: 99 }} onClick={() => D.patchCouple({ ['vales.' + v.id + '.redeemedAt']: Date.now() }, ['resgate', v.id])}>resgatar</button>}
               {used && <span class="pop" style={{ alignSelf: 'flex-start', marginTop: 4, fontSize: 12.5, lineHeight: 1.25, fontWeight: 600, background: 'var(--soft)', padding: '6px 10px', borderRadius: 8 }}>{tab === 'eu' ? pNick + ' usou' : 'usado'} em {fmtWhen(v.redeemedAt)}</span>}
               {tab === 'eu' && !used && <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--strong)' }}>esperando {pNick} resgatar</span>}
               {tab === 'eu' && <button class="link" style={{ alignSelf: 'flex-start', minHeight: 32, fontSize: 12 }} onClick={() => D.patchCouple({ ['vales.' + v.id]: D.delField() })}>apagar</button>}
