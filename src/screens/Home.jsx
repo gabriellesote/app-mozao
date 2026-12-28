@@ -69,7 +69,7 @@ export function Home({ ctx }) {
   ];
   return (
     <>
-      <button onClick={() => nav('lembrei')} class="card" style={{ textAlign: 'left', display: 'flex', flexDirection: 'column', gap: 12, padding: 14, color: 'var(--deep)' }}>
+      <button onClick={() => nav('lembrei')} class="card" style={{ textAlign: 'left', display: 'flex', flexDirection: 'column', gap: 10, padding: 12, color: 'var(--deep)' }}>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0,1fr))', gap: 10, width: '100%' }}>
           {[[cin, IC.thought, pNick + ' pensou em ti hoje'], [cout, IC.heartsSoft, 'você pensou em ' + pNick]].map(([c, ic, label], i) => (
             <div key={i} class="soft" style={{ padding: 12, display: 'flex', flexDirection: 'column', gap: 4, position: 'relative' }}>
@@ -88,25 +88,18 @@ export function Home({ ctx }) {
       <div class="apps">
         {apps.map(([s, ic, l, n]) => (
           <button key={s} class="app" onClick={() => nav(s)}>
-            <span class="sq"><Pix src={ic} w={32} />{n > 0 && <span class="badge" aria-label={n + ' esperando você'}>{n}</span>}</span>{l}
+            <span class="sq"><Pix src={ic} w={30} />{n > 0 && <span class="badge" aria-label={n + ' esperando você'}>{n}</span>}</span>{l}
           </button>
         ))}
       </div>
 
       <div class="sec"><span class="h" style={{ fontSize: 19 }}>pra hoje</span></div>
-      <button onClick={() => nav('pergunta')} class="card" style={{ textAlign: 'left', padding: '14px 16px', display: 'flex', gap: 14, alignItems: 'flex-start', color: 'var(--deep)' }}>
-        <span class="tile"><Pix src={IC.envHeart} w={28} /></span>
-        <span style={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 }}>
-          <span class="label">pergunta do dia</span>
-          <span class="h" style={{ fontSize: 17, lineHeight: 1.25 }}>{questionFor(today)}</span>
-          <span style={{ fontSize: 12.5 }}>{ans[myId] && ans[pId] ? 'vocês dois já responderam, toque pra ver' : ans[myId] ? 'esperando a resposta de ' + pNick : 'responda pra ver a de ' + pNick}</span>
-        </span>
-      </button>
       <div class="card-flat" style={{ padding: '2px 14px' }}>
+        <Row icon={IC.envHeart} t={questionFor(today)} sub={'pergunta do dia · ' + (ans[myId] && ans[pId] ? 'vocês dois já responderam' : ans[myId] ? 'esperando ' + pNick : 'responda pra ver a de ' + pNick)} onClick={() => nav('pergunta')} />
         {date && <Row icon={date.cake ? IC.party : IC.star} t={date.t} sub={date.when} onClick={() => nav('calendario')} />}
         {pend.rems[0] && <Row icon={IC.bell} t={pend.rems[0].text} sub={'lembrete · ' + pend.rems[0].time + (pend.rems.length > 1 ? ' · mais ' + (pend.rems.length - 1) : '')} onClick={() => nav('lembretes')} />}
         {!myLog && <Row icon={IC.notepad} t="como foi seu dia?" sub="registra humor e corpo em segundos" onClick={() => { openLog(today, 'humor'); nav('registro'); }} />}
-        <Row icon={idea[1]} t={idea[2]} sub={idea[3]} onClick={() => nav(idea[0])} />
+        {[date, pend.rems[0], !myLog].filter(Boolean).length < 2 && <Row icon={idea[1]} t={idea[2]} sub={idea[3]} onClick={() => nav(idea[0])} />}
       </div>
     </>
   );
@@ -125,7 +118,7 @@ export function Nos({ ctx }) {
   return (
     <>
       <Sec t="memórias" />
-      <button class="card" onClick={() => nav('album')} style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 12, textAlign: 'left', color: 'var(--deep)' }}>
+      <button class="card" onClick={() => nav('album')} style={{ padding: 12, display: 'flex', flexDirection: 'column', gap: 10, textAlign: 'left', color: 'var(--deep)' }}>
         <span style={{ display: 'flex', alignItems: 'center', gap: 12, width: '100%' }}>
           <span class="tile"><Pix src={IC.camera} w={27} /></span>
           <span style={{ flex: 1, minWidth: 0 }}><span class="h" style={{ display: 'block', fontSize: 17 }}>nosso álbum</span><span style={{ fontSize: 12.5 }}>{photos.length ? photos.length + (photos.length === 1 ? ' foto guardada' : ' fotos guardadas') : 'coloca a primeira foto'}</span></span>
@@ -155,11 +148,10 @@ export function Nos({ ctx }) {
       </div>
 
       <Sec t="mimos" />
-      <div class="card-flat" style={{ padding: '2px 14px' }}>
-        <Row icon={IC.envelope} t="abra quando…" sub={letters ? letters + (letters === 1 ? ' carta pra você' : ' cartas pra você') : 'cartas pra hora certa'} onClick={() => nav('cartas')} />
-        <Row icon={IC.ticket} t="vale-presentes" sub={pend.vales ? pend.vales + ' pra resgatar' : 'dá um vale pra ' + pNick} onClick={() => nav('vales')} />
-        <Row icon={IC.envHeart} t="pergunta do dia" sub="e as respostas de antes" onClick={() => nav('pergunta')} />
-        <Row icon={IC.bell} t="lembretes" sub={pend.rems.length ? pend.rems.length + ' pra você agora' : 'um cuidando do outro'} onClick={() => nav('lembretes')} />
+      <div class="apps">
+        {[['cartas', IC.envelope, 'abra quando…', letters], ['vales', IC.ticket, 'vale-presentes', pend.vales], ['pergunta', IC.envHeart, 'pergunta do dia'], ['lembretes', IC.bell, 'lembretes', pend.rems.length]].map(([s, ic, l, n]) => (
+          <button key={s} class="app" onClick={() => nav(s)}><span class="sq"><Pix src={ic} w={30} />{n > 0 && <span class="badge" aria-label={n + ' pra você'}>{n}</span>}</span>{l}</button>
+        ))}
       </div>
     </>
   );
@@ -198,21 +190,21 @@ export function Interagir({ ctx }) {
   };
   return (
     <>
-      <div class="card" style={{ padding: '20px 18px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 14 }}>
+      <div class="card" style={{ padding: '14px 16px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10 }}>
         <span class="h" style={{ fontSize: 18, fontWeight: 700, textAlign: 'center' }}>lembrou de {pNick} agora?</span>
         <button key={sent} onClick={send} class={sent ? 'pop' : ''} aria-label="Mandar lembrei de você" disabled={busy}
-          style={{ width: 140, height: 140, borderRadius: '50%', border: '6px solid rgba(255,255,255,.9)', background: 'var(--strong)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 4, boxShadow: '0 16px 30px -12px rgba(74,44,58,.6)', color: '#fff', opacity: 1 }}>
-          <Svg n="heart" w={52} color="#fff" />
-          <span style={{ fontSize: 14, fontWeight: 600 }}>lembrei de você</span>
+          style={{ width: 122, height: 122, borderRadius: '50%', border: '6px solid rgba(255,255,255,.9)', background: 'var(--strong)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 4, boxShadow: '0 16px 30px -12px rgba(var(--deep-rgb),.6)', color: '#fff', opacity: 1 }}>
+          <Svg n="heart" w={45} color="#fff" />
+          <span style={{ fontSize: 12.5, fontWeight: 600 }}>lembrei de você</span>
         </button>
-        <label class="field" style={{ width: '100%', fontSize: 12 }}>frase (opcional)
-          <input class="input" value={text} maxLength={140} onInput={(e) => setText(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && send()} placeholder="vi um gatinho e lembrei de você…" />
+        <label class="field" style={{ width: '100%' }}>
+          <input class="input" aria-label="frase (opcional)" value={text} maxLength={140} onInput={(e) => setText(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && send()} placeholder="vi um gatinho… (opcional)" />
         </label>
         {sent > 0 && <span class="pop" key={'s' + sent} role="status" style={{ fontSize: 13, fontWeight: 600, color: 'var(--strong)' }}>enviado! {pNick} vai receber agora</span>}
       </div>
 
-      <div class="soft" style={{ border: '1px solid #fff', padding: '12px 14px', display: 'flex', alignItems: 'center', gap: 14 }}>
-        <button onClick={doPoke} aria-label="Mandar cutucão" class={poked ? 'beat' : ''} style={{ width: 58, height: 58, flex: 'none', borderRadius: '50%', border: '3px solid #fff', background: 'var(--strong)', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '4px 4px 0 var(--deep)' }}>
+      <div class="soft" style={{ border: '1px solid #fff', padding: '9px 14px', display: 'flex', alignItems: 'center', gap: 14 }}>
+        <button onClick={doPoke} aria-label="Mandar cutucão" class={poked ? 'beat' : ''} style={{ width: 54, height: 54, flex: 'none', borderRadius: '50%', border: '3px solid #fff', background: 'var(--strong)', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '4px 4px 0 var(--deep)' }}>
           <Pix src={IC.heartsPoke} w={30} />
         </button>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
@@ -221,7 +213,7 @@ export function Interagir({ ctx }) {
         </div>
       </div>
 
-      <div class="card" style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 10 }}>
+      <div class="card" style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 10 }}>
         <div style={{ display: 'flex', gap: 12, alignItems: 'flex-start' }}>
           <span class="tile" style={{ width: 42, height: 42 }}><Pix src={IC.envHeart} w={25} /></span>
           <span style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
@@ -242,10 +234,9 @@ export function Interagir({ ctx }) {
         )}
       </div>
 
-      <div class="sec"><span class="h" style={{ fontSize: 19 }}>mandar um mimo</span></div>
-      <div class="apps" style={{ gridTemplateColumns: 'repeat(3, minmax(0,1fr))' }}>
+      <div class="mimos" role="group" aria-label="Mandar um mimo">
         {[['cartas', IC.envelope, 'carta'], ['vales', IC.ticket, 'vale'], ['lembretes', IC.bell, 'lembrete']].map(([s, ic, l]) => (
-          <button key={s} class="app" onClick={() => nav(s)}><span class="sq"><Pix src={ic} w={32} /></span>{l}</button>
+          <button key={s} onClick={() => nav(s)}><Pix src={ic} w={24} />{l}</button>
         ))}
       </div>
     </>

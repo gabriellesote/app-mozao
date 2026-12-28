@@ -51,6 +51,11 @@ export function fmtTime(ms) {
   const d = new Date(ms);
   return pad(d.getHours()) + ':' + pad(d.getMinutes());
 }
+// momento exato: "25 dez 2026 às 14:30"
+export function fmtWhen(ms) {
+  const d = new Date(ms);
+  return d.getDate() + ' ' + MON3[d.getMonth()] + ' ' + d.getFullYear() + ' às ' + fmtTime(ms);
+}
 export function uid() {
   return Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 }
@@ -88,3 +93,6 @@ export function initial(name) {
 export function firstName(name) {
   return (name || '').trim().split(/\s+/)[0] || '';
 }
+
+// o apelido que a pessoa escolheu pro par (fica como lista de um só, no formato das versões antigas)
+export const nickOf = (p) => ((p && p.nicks) || []).filter(Boolean)[0] || '';

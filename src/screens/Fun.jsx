@@ -19,7 +19,7 @@ export function Roleta({ ctx }) {
   useEffect(() => () => clearTimeout(tm.current), []);
   const cols = ['var(--accent)', 'var(--alt)', 'var(--strong)', 'var(--soft)'];
   // com muitos lugares as bolinhas encolhem e vão pra borda, senão uma cobre a outra
-  const far = n > 14 ? 100 : 82, dot = Math.max(12, Math.min(28, Math.floor((2 * Math.PI * far) / Math.max(n, 1)) - 2));
+  const far = n > 14 ? 92 : 75, dot = Math.max(12, Math.min(28, Math.floor((2 * Math.PI * far) / Math.max(n, 1)) - 2));
   const colOf = (i) => (n % 4 === 1 && i === n - 1 && n > 1 ? cols[1] : cols[i % 4]);
   const stops = places.map((p, i) => colOf(i) + ' ' + i * seg + 'deg ' + (i + 1) * seg + 'deg').join(',');
 
@@ -41,12 +41,12 @@ export function Roleta({ ctx }) {
   };
   return (
     <>
-      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 14, paddingTop: 4 }}>
-        <div style={{ position: 'relative', width: 250, height: 262 }}>
+      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12 }}>
+        <div style={{ position: 'relative', width: 230, height: 242 }}>
           <svg style={{ position: 'absolute', left: '50%', top: 0, marginLeft: -15, zIndex: 2, filter: 'drop-shadow(0 3px 0 rgba(0,0,0,.15))' }} width="30" height="32" viewBox="0 0 30 32" aria-hidden="true">
             <path d="M3 3h24L15 29Z" fill="var(--deep)" stroke="#fff" stroke-width="3" stroke-linejoin="round" />
           </svg>
-          <div style={{ position: 'absolute', left: 0, top: 12, width: 250, height: 250, borderRadius: '50%', border: '7px solid #fff', boxShadow: '0 0 0 3px rgba(255,255,255,.9), 0 16px 30px -14px rgba(74,44,58,.45)',
+          <div style={{ position: 'absolute', left: 0, top: 12, width: 230, height: 230, borderRadius: '50%', border: '7px solid #fff', boxShadow: '0 0 0 3px rgba(255,255,255,.9), 0 16px 30px -14px rgba(var(--deep-rgb),.45)',
             transition: 'transform 3.4s cubic-bezier(.17,.67,.16,1)', transform: 'rotate(' + rot + 'deg)', background: n ? 'conic-gradient(' + stops + ')' : 'var(--soft)' }}>
             {places.map((p, i) => {
               const c = i * seg + seg / 2;
@@ -55,7 +55,7 @@ export function Roleta({ ctx }) {
             <span style={{ position: 'absolute', left: '50%', top: '50%', width: 46, height: 46, margin: '-23px 0 0 -23px', borderRadius: '50%', background: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 2px 6px rgba(0,0,0,.12)' }}><Svg n="heart" w={24} color="var(--strong)" /></span>
           </div>
         </div>
-        <button class="btn" style={{ borderRadius: 99, padding: '0 38px', height: 54, opacity: spinning || n < 2 ? 0.6 : 1 }} onClick={spin}>{spinning ? 'girando…' : 'girar'}</button>
+        <button class="btn" style={{ borderRadius: 99, padding: '0 38px', height: 48, opacity: spinning || n < 2 ? 0.6 : 1 }} onClick={spin}>{spinning ? 'girando…' : 'girar'}</button>
       </div>
       {result && (
         <div class="pop" role="status" style={{ background: 'var(--deep)', color: '#fff', borderRadius: 10, padding: '16px 18px', textAlign: 'center', display: 'flex', flexDirection: 'column', gap: 2 }}>
@@ -68,13 +68,13 @@ export function Roleta({ ctx }) {
         {places.map((p, i) => {
           const c = colOf(i);
           return (
-            <div key={p.id} style={{ display: 'flex', alignItems: 'center', gap: 12, minHeight: 54, borderBottom: '1px solid rgba(74,44,58,.08)' }}>
-              <span style={{ width: 28, height: 28, flex: 'none', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 13, fontWeight: 600, background: c, color: c === 'var(--strong)' ? '#fff' : 'var(--deep)', border: '1px solid rgba(74,44,58,.08)' }}>{i + 1}</span>
+            <div key={p.id} style={{ display: 'flex', alignItems: 'center', gap: 12, minHeight: 48, borderBottom: '1px solid rgba(var(--deep-rgb),.08)' }}>
+              <span style={{ width: 28, height: 28, flex: 'none', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 13, fontWeight: 600, background: c, color: c === 'var(--strong)' ? '#fff' : 'var(--deep)', border: '1px solid rgba(var(--deep-rgb),.08)' }}>{i + 1}</span>
               <span style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 1, minWidth: 0 }}>
                 <span style={{ fontSize: 15, fontWeight: 700 }}>{p.name}</span>
                 <span style={{ fontSize: 11, fontWeight: 600 }}>adicionado por {nameOf(p.by)}</span>
               </span>
-              {p.by === myId && <button class="icon-btn" aria-label={'Remover ' + p.name} onClick={() => { D.patchCouple({ ['places.' + p.id]: D.delField() }); setResult(''); }}><Svg n="x" w={14} /></button>}
+              {p.by === myId && <button class="icon-btn" style={{ width: 40, height: 40 }} aria-label={'Remover ' + p.name} onClick={() => { D.patchCouple({ ['places.' + p.id]: D.delField() }); setResult(''); }}><Svg n="x" w={14} /></button>}
             </div>
           );
         })}

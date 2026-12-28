@@ -7,7 +7,7 @@
 }
 :root {
   --accent: #EA8EAB; --strong: #9E3A63; --deep: #4A2C3A; --soft: #FFE4EC; --bg: #FFF3F7; --alt: #F6C3D2;
-  --card: #FFF7FA; --muted: #6F6875;
+  --card: #FFF7FA; --muted: #6F6875; --pk: #E05A86; --pkl: #F3A6BF; --deep-rgb: 74,44,58;
   --safe-top: env(safe-area-inset-top, 0px); --safe-bottom: env(safe-area-inset-bottom, 0px);
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -24,7 +24,7 @@ button:disabled { opacity: .55; cursor: default; }
 a { color: inherit; }
 .h { font-family: 'Jersey 10', monospace; letter-spacing: .01em; }
 .hand { font-family: 'Caveat', 'Jersey 10', cursive; }
-img.pix { display: block; image-rendering: pixelated; height: auto; }
+.pix { display: block; image-rendering: pixelated; height: auto; }
 
 .screen { position: fixed; inset: 0; display: flex; flex-direction: column; overflow: hidden; }
 .scroll { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
@@ -70,6 +70,10 @@ textarea.input { height: auto; padding: 12px 14px; resize: none; line-height: 1.
 .chip { min-height: 40px; padding: 0 14px; border-radius: 99px; border: 1px solid rgba(255,255,255,.95);
   background: rgba(255,255,255,.75); color: var(--deep); font-size: 13px; font-weight: 500;
   display: inline-flex; align-items: center; gap: 8px; transition: background .2s, color .2s; }
+/* ideias numa linha só, que desliza pro lado */
+.chips.line { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 -18px; padding: 0 18px; flex: none; }
+.chips.line::-webkit-scrollbar { display: none; }
+.chips.line .chip { flex: none; }
 .chip.on { border-color: var(--strong); background: var(--strong); color: #fff; }
 .chip .dot { width: 26px; height: 26px; border-radius: 50%; display: flex; align-items: center; justify-content: center; margin-left: -7px; }
 
@@ -82,18 +86,21 @@ textarea.input { height: auto; padding: 12px 14px; resize: none; line-height: 1.
   display: flex; align-items: center; justify-content: center; flex: none; }
 .tile { width: 44px; height: 44px; flex: none; border-radius: 12px; background: var(--soft); display: flex; align-items: center; justify-content: center; }
 
-.flip { display: inline-flex; align-items: center; justify-content: center; background: var(--card); border: 2px solid #F3BFCD;
-  border-radius: 6px; box-shadow: inset 0 -6px 0 rgba(243,191,205,.35), 0 6px 14px -8px rgba(74,44,58,.35);
+.flip { display: inline-flex; align-items: center; justify-content: center; background: var(--card); border: 2px solid var(--alt);
+  border-radius: 6px; box-shadow: inset 0 -6px 0 var(--soft), 0 6px 14px -8px rgba(var(--deep-rgb),.35);
   width: 40px; height: 50px; font-size: 32px; font-weight: 600; }
 
-.sheet-bg { position: fixed; inset: 0; background: rgba(40,20,30,.45); z-index: 50; display: flex; align-items: flex-end; justify-content: center; animation: fade .2s ease; }
-.sheet { width: 100%; max-width: 480px; max-height: 88vh; overflow-y: auto; background: var(--bg); border-radius: 18px 18px 0 0;
+.sheet-bg { position: fixed; inset: 0; background: rgba(var(--deep-rgb),.55); z-index: 50; display: flex; align-items: flex-end; justify-content: center; animation: fade .2s ease; }
+.sheet { width: 100%; max-width: 480px; max-height: 92vh; overflow-y: auto; overscroll-behavior: contain; background: var(--bg); border-radius: 18px 18px 0 0;
   padding: 20px 18px calc(22px + var(--safe-bottom)); display: flex; flex-direction: column; gap: 14px; animation: up .3s cubic-bezier(.2,.7,.3,1); }
+/* com uma janelinha aberta, a tela de trás não rola */
+.scroll:has(.sheet-bg) { overflow: hidden; }
 .toast { position: fixed; left: 50%; top: calc(14px + var(--safe-top)); transform: translateX(-50%); z-index: 60; background: var(--deep); color: #fff;
   padding: 12px 16px; border-radius: 10px; font-size: 14px; font-weight: 600; max-width: 92vw; box-shadow: 0 10px 24px rgba(0,0,0,.25); animation: drop .3s ease; }
 
-/* digitando: abre espaço embaixo pra tela rolar e o campo ficar acima do teclado (ver keyboard.js) */
-html.typing .scroll, html.typing .sheet { padding-bottom: 55vh; }
+/* digitando: a janelinha fica em cima do teclado (o resto está em keyboard.js) */
+html.typing .sheet-bg { padding-bottom: var(--kb, 0px); }
+html.typing .sheet { max-height: calc(94vh - var(--kb, 0px) - var(--safe-top)); padding-bottom: 18px; }
 
 @keyframes fade { from { opacity: 0 } to { opacity: 1 } }
 @keyframes up { from { transform: translateY(40px); opacity: 0 } to { transform: none; opacity: 1 } }
@@ -146,59 +153,77 @@ html.typing .scroll, html.typing .sheet { padding-bottom: 55vh; }
 .topbar { position: sticky; top: 0; z-index: 4; display: flex; align-items: center; gap: 10px; padding: calc(8px + var(--safe-top)) 14px 8px; background: var(--alt); }
 
 /* atalhos do início */
-.apps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px 6px; }
-.app { border: none; background: none; padding: 0; color: var(--deep); display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 12.5px; line-height: 1.1; text-align: center; }
-.app .sq { position: relative; width: 56px; height: 56px; border-radius: 14px; background: var(--card); border: 2px solid var(--alt); display: flex; align-items: center; justify-content: center; }
+.apps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px 6px; }
+.app { border: none; background: none; padding: 0; color: var(--deep); display: flex; flex-direction: column; align-items: center; gap: 5px; font-size: 12.5px; line-height: 1.1; text-align: center; }
+.app .sq { position: relative; width: 52px; height: 52px; border-radius: 14px; background: var(--card); border: 2px solid var(--alt); display: flex; align-items: center; justify-content: center; }
 .app:active .sq { transform: scale(.94); }
-.sec { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin: 6px 2px -4px; }
-.row { width: 100%; border: none; background: none; color: var(--deep); text-align: left; padding: 12px 0; min-height: 60px; display: flex; align-items: center; gap: 12px; }
-.row + .row, .row.line { border-top: 1px solid rgba(74,44,58,.1); }
+.sec { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin: 4px 2px -4px; }
+.mimos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.mimos button { height: 44px; border: 2px solid var(--alt); border-radius: 10px; background: var(--card); color: var(--deep); font-size: 14px; padding: 0 4px; display: flex; align-items: center; justify-content: center; gap: 7px; }
+.row { width: 100%; border: none; background: none; color: var(--deep); text-align: left; padding: 6px 0; min-height: 55px; display: flex; align-items: center; gap: 12px; }
+.row + .row, .row.line { border-top: 1px solid rgba(var(--deep-rgb),.1); }
 .row .tx { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-size: 12.5px; line-height: 1.3; }
 .row .tx b { font-size: 15px; font-weight: 600; }
 .bar { height: 10px; border-radius: 99px; background: var(--soft); overflow: hidden; }
 .bar span { display: block; height: 100%; background: var(--strong); }
 
 /* ---------- calendário e registro ---------- */
-.cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); row-gap: 4px; }
-.day { position: relative; height: 52px; border: none; background: none; padding: 4px 0 0; color: var(--deep); font-size: 15px; display: flex; flex-direction: column; align-items: center; gap: 2px; }
-.day .n { width: 30px; height: 28px; border-radius: 9px; display: flex; align-items: center; justify-content: center; }
+.cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); row-gap: 2px; }
+.day { position: relative; height: 56px; border: none; background: none; padding: 2px 0 0; color: var(--deep); font-size: 15px; display: flex; flex-direction: column; align-items: center; gap: 1px; }
+.day .n { width: 30px; height: 24px; border-radius: 9px; display: flex; align-items: center; justify-content: center; }
 .day.per { background: #FBD0DA; }
 .day.per.a { border-top-left-radius: 14px; border-bottom-left-radius: 14px; }
 .day.per.z { border-top-right-radius: 14px; border-bottom-right-radius: 14px; }
 .day.today .n { box-shadow: inset 0 0 0 2px var(--strong); }
 .day.sel .n { background: var(--strong); color: #fff; }
-.day .m { height: 13px; display: flex; align-items: center; gap: 2px; }
-.legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 12px; font-size: 12px; }
-.legend span { display: inline-flex; align-items: center; gap: 5px; }
+/* sempre dois lugares: você à esquerda, seu amor à direita */
+.day .fs { height: 18px; display: grid; grid-template-columns: 18px 18px; justify-items: center; align-items: center; }
+.day .m { height: 10px; display: flex; align-items: center; gap: 2px; }
+.legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 3px 9px; font-size: 12px; }
+.legend span { display: inline-flex; align-items: center; gap: 4px; }
 .quick { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; }
-.qk { position: relative; border: 2px solid var(--alt); border-radius: 12px; background: var(--card); color: var(--deep); padding: 9px 0 7px; display: flex; flex-direction: column; align-items: center; gap: 5px; font-size: 12px; min-width: 0; }
+.qk { position: relative; border: 2px solid var(--alt); border-radius: 12px; background: var(--card); color: var(--deep); padding: 7px 0 6px; display: flex; flex-direction: column; align-items: center; gap: 5px; font-size: 12px; min-width: 0; }
 .qk.on { border-color: var(--strong); background: var(--soft); }
-.ok-dot { position: absolute; top: -6px; right: -6px; width: 20px; height: 20px; border-radius: 50%; background: var(--strong); color: #fff; border: 2px solid #fff; display: flex; align-items: center; justify-content: center; }
-.opts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px 6px; }
-.opt { position: relative; border: 2px solid transparent; border-radius: 12px; background: var(--soft); color: var(--deep); padding: 9px 2px 8px; min-height: 78px; display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 12px; line-height: 1.05; text-align: center; overflow-wrap: normal; }
+.ok-dot { position: absolute; top: -8px; right: -7px; animation: pop .3s ease; }
+.opts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 7px 6px; }
+.opt { position: relative; border: 2px solid transparent; border-radius: 12px; background: var(--soft); color: var(--deep); padding: 7px 2px 6px; min-height: 70px; display: flex; flex-direction: column; align-items: center; gap: 5px; font-size: 12px; line-height: 1.05; text-align: center; overflow-wrap: normal; }
 .opt.on { border-color: var(--strong); background: #fff; color: var(--strong); }
 .opt:active, .qk:active { transform: scale(.96); }
 .week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; }
-.wd { border: none; border-radius: 12px; background: none; color: var(--deep); padding: 6px 0; display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 12px; min-height: 56px; }
+.wd { border: none; border-radius: 12px; background: none; color: var(--deep); padding: 4px 0; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 12px; min-height: 46px; }
 .wd b { font-size: 17px; font-weight: 600; }
 .wd i { width: 6px; height: 6px; border-radius: 50%; background: transparent; }
 .wd.has i { background: var(--accent); }
 .wd.on { background: var(--strong); color: #fff; }
 .wd.on.has i { background: #fff; }
-.tagi { display: inline-flex; align-items: center; gap: 5px; background: var(--soft); border-radius: 8px; padding: 4px 8px 4px 5px; font-size: 12.5px; }
+/* resumo do dia: humor com carinhas grandes no fundo colorido, o resto em linhas com nome */
+.who { display: flex; gap: 10px; align-items: flex-start; border-top: 1px solid rgba(var(--deep-rgb),.12); padding-top: 10px; }
+.day-of { flex: 1; min-width: 0; display: flex; flex-direction: column; font-size: 13px; }
+.day-of b { font-size: 16px; font-weight: 600; margin-bottom: 4px; }
+.st { display: grid; grid-template-columns: 58px minmax(0, 1fr); align-items: center; gap: 6px; padding: 5px 8px; }
+.st + .st:not(.mood) { border-top: 1px dashed var(--alt); }
+.st.mood { background: var(--soft); border-radius: 8px; margin-bottom: 2px; }
+.st.mood + .st { border-top: none; }
+.st .lb { font-size: 12.5px; color: var(--strong); }
+.st .vs { display: flex; flex-wrap: wrap; gap: 4px 12px; }
+.st .vs > span { display: inline-flex; align-items: center; gap: 5px; }
+.st.mood .vs { font-size: 14.5px; }
 
-@media (max-width: 340px) { .opts { grid-template-columns: repeat(3, minmax(0, 1fr)); } .quick { gap: 4px; } .qk { font-size: 10.5px; } }
+@media (max-width: 340px) { .mimos button { font-size: 12px; gap: 4px; } .opts { grid-template-columns: repeat(3, minmax(0, 1fr)); } .quick { gap: 4px; } .qk { font-size: 10.5px; } }
 
 /* ---------- teclado do Ganka ---------- */
-.teclado { position: fixed; left: 0; right: 0; bottom: 0; z-index: 70; background: var(--alt); border-top: 2px solid var(--accent); padding: 6px 4px calc(8px + var(--safe-bottom)); display: flex; flex-direction: column; gap: 6px; animation: up .18s ease; touch-action: manipulation; }
+.teclado { position: fixed; left: 0; right: 0; bottom: 0; z-index: 70; background: var(--alt); border-top: 2px solid var(--accent); padding: 6px 4px calc(8px + var(--safe-bottom)); display: flex; flex-direction: column; gap: 6px; animation: up .18s ease; touch-action: none; }
 .tk-top { display: flex; align-items: center; gap: 4px; height: 38px; }
 .tk-sug { flex: 1; min-width: 0; display: flex; gap: 2px; overflow: hidden; }
 .tk-s, .tk-t { border: none; background: none; color: var(--deep); height: 38px; padding: 0; font-size: 21px; border-radius: 8px; }
 .tk-s { flex: 1; max-width: 52px; }
 .tk-t { width: 44px; flex: none; display: flex; align-items: center; justify-content: center; }
 .tk-row { display: flex; justify-content: center; gap: 4px; }
-.tk { flex: 1 1 0; min-width: 0; max-width: 44px; height: 44px; padding: 0; border: none; border-radius: 8px; background: var(--card); color: var(--deep); font-size: 21px; display: flex; align-items: center; justify-content: center; box-shadow: 0 3px 0 var(--accent); }
+.tk { position: relative; flex: 1 1 0; min-width: 0; max-width: 44px; height: 44px; padding: 0; border: none; border-radius: 8px; background: var(--card); color: var(--deep); font-size: 21px; display: flex; align-items: center; justify-content: center; box-shadow: 0 3px 0 var(--accent); }
 .tk:active, .tk.on { transform: translateY(2px); box-shadow: 0 1px 0 var(--accent); background: var(--strong); color: #fff; }
+/* o vãozinho entre as teclas também conta como toque */
+.tk::after { content: ''; position: absolute; inset: -4px -2px -5px; }
+.tk.caps { text-decoration: underline; text-underline-offset: 3px; }
 .tk.alt { background: var(--soft); font-size: 17px; }
 .tk.alt.on { background: var(--strong); color: #fff; }
 .tk.w { flex-grow: 1.4; max-width: 62px; }
@@ -206,5 +231,8 @@ html.typing .scroll, html.typing .sheet { padding-bottom: 55vh; }
 .tk.go { background: var(--strong); color: #fff; font-size: 18px; box-shadow: 0 3px 0 var(--deep); }
 .tk-num { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; padding: 0 20px; }
 .tk-num .tk { max-width: none; }
-.tk-emo { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px 0; justify-items: center; }
-.tk-emo .tk-s { width: 100%; height: 34px; }
+.tk-emo { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px 0; justify-items: center; height: 144px; }
+.tk-emo .tk-s { width: 100%; height: 33px; }
+
+.mascote { filter: drop-shadow(0 6px 0 rgba(var(--deep-rgb),.12)); }
+.mascs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }

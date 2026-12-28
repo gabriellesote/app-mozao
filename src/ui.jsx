@@ -1,10 +1,19 @@
 // src/ui.jsx
 // pecinhas visuais reaproveitadas em todas as telas
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { IC } from './assets.js';
+import ICONES from './icones.js';
+import { Grid } from './pixel.jsx';
+import { Bicho, bichoDe } from './bichos.jsx';
+import { afterTouch } from './keyboard.js';
 import { maskDate, parseDateBR, dateBR } from './util.js';
 
-export const Pix = ({ src, w = 24, alt = '' }) => <img class="pix" src={src} width={w} alt={alt} aria-hidden={alt ? undefined : 'true'} />;
+export const Pix = ({ src, w = 24 }) => <Grid rows={ICONES[src]} w={w} />;
+
+// selecionado: caixinha com check, em pixel art
+const CHECK = '..kkkkkkk../.kmmmmmmmk./kmmmmmmmmmk/kmmmmmmmwmk/kmmmmmmwwmk/kmwmmmwwmmk/kmwwmwwmmmk/kmmwwwmmmmk/kmmmwmmmmmk/.kmmmmmmmk./..kkkkkkk..';
+const VAZIO = { m: '#fff', w: '#fff', k: 'var(--strong)' };
+export const Check = ({ w = 22, off }) => <Grid rows={CHECK} w={w} colors={off ? VAZIO : undefined} />;
+export const Marcado = () => <span class="ok-dot"><Check /></span>;
 
 const P = {
   heart: ['0 0 9 8', 'M1 0h3v1h-3ZM5 0h3v1h-3ZM0 1h9v1h-9ZM0 2h9v1h-9ZM0 3h9v1h-9ZM1 4h7v1h-7ZM2 5h5v1h-5ZM3 6h3v1h-3ZM4 7h1v1h-1Z'],
@@ -80,7 +89,17 @@ export function Sheet({ title, onClose, children }) {
 // data digitada com as barras entrando sozinhas (dd/mm/aaaa)
 export const DateInput = ({ value, onValue, ...rest }) => (
   <input class="input" type="text" inputMode="numeric" autocomplete="off" placeholder="dd/mm/aaaa" maxLength={10} {...rest}
-    value={value} onInput={(e) => { const v = maskDate(e.target.value); e.target.value = v; onValue(v); }} />
+    onFocus={(e) => { const t = e.target, v = t.value; if (v) afterTouch(() => { if (document.activeElement === t && t.value === v) t.select(); }, 0); }}
+    value={value} onInput={(e) => {
+      // mexeu no meio da data: o cursor continua onde estava, contando só os números
+      const t = e.target, n = t.value.slice(0, t.selectionStart).replace(/\D/g, '').length, end = t.selectionStart === t.value.length, v = maskDate(t.value);
+      t.value = v;
+      let p = 0;
+      for (let i = 0; i < n && p < v.length; p++) if (/\d/.test(v[p])) i++;
+      if (end) p = v.length;
+      t.setSelectionRange(p, p);
+      onValue(v);
+    }} />
 );
 
 // igual ao DateInput, mas conversa em AAAA-MM-DD: '' = vazio, null = data que não existe
@@ -103,12 +122,25 @@ export function Seg({ items, value, onPick }) {
   );
 }
 
-// foto da pessoa, ou o bichinho dela
+// o bichinho da pessoa (ou a foto, pra quem já tinha uma antes)
 export function Avatar({ person, size = 44, ring }) {
   const st = { width: size, height: size, flex: 'none', borderRadius: '50%', background: 'var(--soft)', display: 'flex',
     alignItems: 'center', justifyContent: 'center', overflow: 'hidden', border: ring ? '4px solid #fff' : 'none' };
   if (person && person.photo) return <span style={st}><img src={person.photo} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /></span>;
-  return <span style={st}><Pix src={person && person.pronoun === 'ele' ? IC.dog : IC.cat} w={Math.round(size * 0.55)} /></span>;
+  return <span style={st}><Bicho de={bichoDe(person)} w={Math.round(size * 0.62)} /></span>;
+}
+
+const NUVEM = '....aaaaa........./...awwwwwa.aaaa.../..awwwwwwwawwwwa../.aawwwwwwwwwwwwwa./awwwwwwwwwwwwwwwwa/awwwwkwwwwwwkwwwwa/awwwwkwwwwwwkwwwwa/awwccwwwwmwwwccwwa/awwwwwwwmmmwwwwwwa/.awwwwwwwwwwwwwwa./..aaaaaaaaaaaaaa../....ssss..ssss....';
+const NUVEM_COR = { a: 'var(--accent)', c: 'var(--pkl)', m: 'var(--strong)', s: 'var(--soft)' };
+export const Nuvem = ({ w = 72 }) => <Grid rows={NUVEM} w={w} colors={NUVEM_COR} />;
+// quem fica no canto da tela: a nuvem ou o bichinho que o par escolheu
+export function Mascote({ me, partner }) {
+  const par = me.mascote === 'par' && partner;
+  return (
+    <span class="float mascote" aria-hidden="true" style={{ position: 'absolute', right: 20, top: 'calc(' + (par ? 12 : 18) + 'px + var(--safe-top))' }}>
+      {par ? <Bicho de={bichoDe(partner)} w={60} /> : <Nuvem />}
+    </span>
+  );
 }
 
 export function Empty({ icon, text }) {

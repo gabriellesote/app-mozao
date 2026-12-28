@@ -8,9 +8,9 @@ import Main from './Shell.jsx';
 import * as D from './data.js';
 import { applyPalette } from './theme.js';
 import { appReady, checkUpdate, applyUpdate } from './updater.js';
-import { isNative, notifyNow, replaceScheduled, heartbeat, askNotifPermission, clearScheduled } from './native.js';
+import { isNative, notifyNow, replaceScheduled, heartbeat, askNotifPermission, clearScheduled, startPush, pushActive } from './native.js';
 import { APP_VERSION } from './version.js';
-import { firstName, dkey } from './util.js';
+import { firstName, dkey, nickOf } from './util.js';
 import { SLOTS } from './screens/Config.jsx';
 
 export default function App() {
@@ -51,7 +51,11 @@ export default function App() {
     setMe(undefined);
     return D.watchUser(authUser.uid, (u) => setMe(u));
   }, [authUser && authUser.uid]);
-  useEffect(() => { applyPalette((me && me.palette) || 'rosa'); }, [me && me.palette]);
+  useEffect(() => { if (me && me.palette) applyPalette(me.palette); }, [me && me.palette]);
+  // "ele" no rosa de fábrica passa pro azul uma vez só; quem já escolheu uma cor fica com ela
+  useEffect(() => { if (me && me.pronoun === 'ele' && me.palette === 'rosa' && !me.corEscolhida) D.updateMe({ palette: 'ceu', corEscolhida: true }); }, [me && me.pronoun, me && me.palette]);
+  // avisos com o app fechado: guarda o endereço deste celular pro servidor saber pra onde mandar
+  useEffect(() => { if (!me || !me.coupleId) return; return startPush((token) => { if (token !== me.push) D.updateMe({ push: token }); }); }, [me && me.id, me && me.coupleId]);
 
   const cid = me && me.coupleId;
   useEffect(() => {
@@ -102,7 +106,7 @@ export default function App() {
 
   // avisos: recados, cutucões, vales, cartas e lembretes que chegam do outro
   const seen = useRef(null);
-  const pNick = me && partner ? ((me.nicks || [])[0] || firstName(partner.name)) : 'seu amor';
+  const pNick = me && partner ? (nickOf(me) || firstName(partner.name)) : 'seu amor';
   useEffect(() => {
     if (!me || !couple || !pId) return;
     const key = 'ganka-seen-' + me.id;
@@ -110,7 +114,7 @@ export default function App() {
     const firstRun = !stored; // primeira vez neste celular: só marca tudo como visto, sem avisar
     const prev = stored || { love: Date.now(), poke: Date.now(), vales: {}, letters: {}, rems: {} };
     const next = { ...prev };
-    const alert = (title, body, k) => { if (firstRun) return; if (document.hidden) notifyNow(title, body, k); else toast(title + (body ? ': ' + body : '')); };
+    const alert = (title, body, k) => { if (firstRun) return; if (document.hidden) { if (!pushActive()) notifyNow(title, body, k); } else toast(title + (body ? ': ' + body : '')); };
     const newLove = love.filter((l) => l.from === pId && l.at > prev.love);
     if (newLove.length) { const l = newLove[0]; alert(pNick + ' pensou em ti', l.text || 'lembrou de você agora', 'love' + l.at); next.love = Math.max(...newLove.map((x) => x.at)); }
     const pk = couple.poke;

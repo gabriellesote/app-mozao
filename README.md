@@ -59,3 +59,12 @@ A chave que assina o APK não fica no repositório. O GitHub Actions lê dois *S
 - `GANKA_STORE_PASSWORD`: a senha dele
 
 Com eles, todo APK sai com a mesma chave e instala por cima do anterior. Sem eles, cada build usa uma chave temporária: o app continua se atualizando sozinho pelo ar, mas um APK novo só instala depois de desinstalar o antigo (os dados ficam no servidor, nada se perde).
+
+## Avisos com o app fechado
+
+Quem avisa é o Firebase: a pasta `functions/` roda no servidor e manda a notificação pro celular do outro. Pra ligar:
+
+1. No console do Firebase, registre um app **Android** com o pacote `com.gabriellesote.ganka` e salve o `google-services.json` em `android/app/`.
+2. Passe o projeto pro plano Blaze (o Cloud Functions exige) e crie um alerta de orçamento.
+3. Confira se a região em `functions/index.js` é a mesma do banco Firestore e rode `npx firebase-tools deploy --only functions --project ganka-baf2c`.
+4. Troque `PUSH` pra `true` em `src/version.js` e publique uma versão nova.

@@ -7,6 +7,8 @@ import { Share } from '@capacitor/share';
 import { Clipboard } from '@capacitor/clipboard';
 import { Haptics } from '@capacitor/haptics';
 import { LocalNotifications } from '@capacitor/local-notifications';
+import { PushNotifications } from '@capacitor/push-notifications';
+import { PUSH } from './version.js';
 
 export const isNative = Capacitor.isNativePlatform();
 
@@ -78,6 +80,31 @@ export function nid(s) {
 export async function notifyNow(title, body, key) {
   if (!(await canNotify())) return;
   try { await LocalNotifications.schedule({ notifications: [{ id: nid(key || title + body + Date.now()), title, body, smallIcon: 'ic_stat_heart' }] }); } catch (e) {}
+}
+// ---------- avisos com o app fechado (Firebase Cloud Messaging) ----------
+let pushOk = false; // este celular já está registrado: o servidor avisa, o app não repete
+export const pushActive = () => pushOk;
+let openCb = null, openLater = null;
+export function onOpenScreen(cb) {
+  openCb = cb;
+  if (openLater) { cb(openLater); openLater = null; }
+  return () => { openCb = null; };
+}
+export function startPush(onToken) {
+  if (!isNative || !PUSH) return () => {};
+  const hs = [
+    PushNotifications.addListener('registration', (t) => { pushOk = true; onToken(t.value); }),
+    PushNotifications.addListener('registrationError', (e) => console.warn('push', e)),
+    PushNotifications.addListener('pushNotificationActionPerformed', (a) => { const s = ((a.notification || {}).data || {}).tela; if (s) { if (openCb) openCb(s); else openLater = s; } })
+  ];
+  (async () => {
+    try {
+      if (!(await askNotifPermission())) return;
+      await PushNotifications.createChannel({ id: 'carinho', name: 'recadinhos do seu amor', description: 'lembrei de você, cutucões, cartas, vales e lembretes', importance: 5, visibility: 0, vibration: true });
+      await PushNotifications.register();
+    } catch (e) { console.warn('push', e); }
+  })();
+  return () => { pushOk = false; hs.forEach((h) => h.then((x) => x.remove())); };
 }
 // saiu da conta: os avisos agendados dela não podem continuar tocando
 export async function clearScheduled() {

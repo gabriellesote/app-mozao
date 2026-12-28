@@ -4,7 +4,7 @@ import { useState } from 'preact/hooks';
 import { Svg, Pix, Sheet, Seg, Empty, Switch, DateField, Exp } from '../ui.jsx';
 import { IC, ACH_ICONS } from '../assets.js';
 import * as D from '../data.js';
-import { dkey, fmtShort, fmtLong } from '../util.js';
+import { dkey, fmtShort, fmtLong, fmtWhen } from '../util.js';
 import { VALE_IDEAS, LETTER_IDEAS } from '../seed.js';
 
 // ---------------- conquistas ----------------
@@ -108,7 +108,7 @@ export function Conquistas({ ctx }) {
             <Seg items={[['sim', 'já aconteceu'], ['nao', 'ainda vai vir']]} value={edit.locked ? 'nao' : 'sim'} onPick={(v) => setEdit({ ...edit, locked: v === 'nao' })} />
           </div>
           {!edit.locked && <label class="field">quando<DateField value={edit.date} onPick={(date) => setEdit((o) => ({ ...o, date, approx: '' }))} /></label>}
-          <label class="field">a história<textarea class="input" rows={4} value={edit.desc} onInput={(e) => setEdit({ ...edit, desc: e.target.value })} placeholder="conta como foi…" /></label>
+          <label class="field">a história<textarea class="input" rows={3} value={edit.desc} onInput={(e) => setEdit({ ...edit, desc: e.target.value })} placeholder="conta como foi…" /></label>
           <div class="field">ícone
             <div class="chips">
               {Object.keys(ACH_ICONS).map((k) => (
@@ -148,7 +148,7 @@ export function Juntos({ ctx }) {
   };
   return (
     <>
-      <div class="card-flat" style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 8 }}>
+      <div class="card-flat" style={{ padding: 12, display: 'flex', flexDirection: 'column', gap: 6 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
           <span class="h" style={{ fontSize: 17, fontWeight: 700 }}>mini conquistas</span>
           <span style={{ fontSize: 13, fontWeight: 600 }}>{done} de {items.length}</span>
@@ -163,10 +163,10 @@ export function Juntos({ ctx }) {
         {items.map((b, i) => (
           <div key={b.id} style={{ position: 'relative' }}>
             <button onClick={() => toggle(b)} aria-pressed={b.done ? 'true' : 'false'} class="in"
-              style={{ width: '100%', borderRadius: 10, padding: '16px 10px 14px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8, textAlign: 'center', minHeight: 150, color: 'var(--deep)', animationDelay: i * 40 + 'ms',
-                ...(b.done ? { background: 'var(--card)', border: '2px solid var(--alt)', boxShadow: 'inset 0 0 0 3px rgba(255,255,255,.8),4px 4px 0 var(--alt)' } : { background: 'rgba(255,255,255,.35)', border: '1px dashed rgba(74,44,58,.3)' }) }}>
-              <span class={just === b.id ? 'pop' : ''} style={{ width: 54, height: 54, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center',
-                ...(b.done ? { background: 'radial-gradient(circle at 35% 30%,var(--accent),var(--strong))', boxShadow: '0 0 0 4px var(--soft)' } : { background: '#E9E4EC' }) }}>
+              style={{ width: '100%', borderRadius: 10, padding: '12px 10px 10px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 7, textAlign: 'center', minHeight: 126, color: 'var(--deep)', animationDelay: i * 40 + 'ms',
+                ...(b.done ? { background: 'var(--card)', border: '2px solid var(--alt)', boxShadow: 'inset 0 0 0 3px rgba(255,255,255,.8),4px 4px 0 var(--alt)' } : { background: 'rgba(255,255,255,.35)', border: '1px dashed rgba(var(--deep-rgb),.3)' }) }}>
+              <span class={just === b.id ? 'pop' : ''} style={{ width: 50, height: 50, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center',
+                ...(b.done ? { background: 'radial-gradient(circle at 35% 30%,var(--accent),var(--strong))', boxShadow: '0 0 0 4px var(--soft)' } : { background: 'rgba(var(--deep-rgb),.1)' }) }}>
                 <Pix src={b.done ? IC.medal : IC.lock} w={30} />
               </span>
               <span style={{ fontSize: 14, fontWeight: 600, lineHeight: 1.25 }}>{b.title}</span>
@@ -218,8 +218,8 @@ export function Cartas({ ctx }) {
           <div key={l.id} class="in" style={{ display: 'flex', flexDirection: 'column', animationDelay: i * 60 + 'ms' }}>
             <button onClick={() => setOpen(isOpen ? null : l.id)} aria-expanded={isOpen ? 'true' : 'false'}
               style={{ display: 'flex', alignItems: 'center', gap: 14, textAlign: 'left', borderRadius: 10, padding: '12px 14px', minHeight: 68, color: 'var(--deep)', background: 'var(--card)',
-                border: locked ? '1px dashed rgba(74,44,58,.3)' : '1px solid #fff', boxShadow: isOpen ? '0 0 0 3px var(--accent)' : 'none' }}>
-              <span class="tile" style={{ width: 46, height: 46, borderRadius: 10, background: locked ? '#EEE9F0' : 'var(--soft)' }}><Pix src={locked ? IC.lock : isOpen ? IC.envHeart : IC.envelope} w={28} /></span>
+                border: locked ? '1px dashed rgba(var(--deep-rgb),.3)' : '1px solid #fff', boxShadow: isOpen ? '0 0 0 3px var(--accent)' : 'none' }}>
+              <span class="tile" style={{ width: 46, height: 46, borderRadius: 10, background: locked ? 'rgba(var(--deep-rgb),.1)' : 'var(--soft)' }}><Pix src={locked ? IC.lock : isOpen ? IC.envHeart : IC.envelope} w={28} /></span>
               <span style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
                 <span class="h" style={{ fontSize: 16, fontWeight: 700, lineHeight: 1.2 }}>{l.title}</span>
                 <span style={{ fontSize: 12, fontWeight: 600, color: locked ? 'var(--muted)' : 'var(--strong)' }}>
@@ -250,8 +250,8 @@ export function Cartas({ ctx }) {
       {w && (
         <Sheet title={'carta pra ' + pNick} onClose={() => setW(null)}>
           <label class="field">título<input class="input" value={w.title} onInput={(e) => setW({ ...w, title: e.target.value })} placeholder="abra quando…" /></label>
-          <div class="chips">{LETTER_IDEAS.map((t) => <button key={t} class="chip" onClick={() => setW({ ...w, title: t })}>{t}</button>)}</div>
-          <label class="field">a carta<textarea class="input" rows={7} value={w.text} onInput={(e) => setW({ ...w, text: e.target.value })} placeholder="escreve com carinho…" /></label>
+          <div class="chips line">{LETTER_IDEAS.map((t) => <button key={t} class="chip" onClick={() => setW({ ...w, title: t })}>{t}</button>)}</div>
+          <label class="field">a carta<textarea class="input" rows={5} value={w.text} onInput={(e) => setW({ ...w, text: e.target.value })} placeholder="escreve com carinho…" /></label>
           <label class="field">só abre a partir de (opcional)
             <DateField value={w.unlockAt} onPick={(unlockAt) => setW((o) => ({ ...o, unlockAt }))} />
             <span class="hint">deixa vazio pra {pNick} poder abrir quando precisar</span>
@@ -282,7 +282,7 @@ export function Vales({ ctx }) {
       {list.map((v, i) => {
         const used = !!v.redeemedAt;
         return (
-          <div key={v.id} class="in" style={{ position: 'relative', display: 'flex', borderRadius: 10, overflow: 'hidden', boxShadow: 'inset 0 0 0 3px rgba(255,255,255,.8), 4px 4px 0 var(--alt)', animationDelay: i * 60 + 'ms', ...(used ? { filter: 'saturate(.35)', opacity: 0.75 } : {}) }}>
+          <div key={v.id} class="in" style={{ position: 'relative', display: 'flex', borderRadius: 10, overflow: 'hidden', boxShadow: 'inset 0 0 0 3px rgba(255,255,255,.8), 4px 4px 0 var(--alt)', animationDelay: i * 60 + 'ms', ...(used ? { filter: 'saturate(.45)' } : {}) }}>
             <div style={{ width: 78, flex: 'none', background: 'var(--strong)', color: '#fff', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 2, padding: '12px 0' }}>
               <span class="h" style={{ fontSize: 13, fontWeight: 700, letterSpacing: 1.5 }}>VALE</span>
               <Pix src={IC.gift} w={28} />
@@ -290,8 +290,9 @@ export function Vales({ ctx }) {
             <div style={{ flex: 1, background: 'rgba(255,255,255,.88)', borderLeft: '1.5px dashed var(--alt)', padding: '14px 14px 14px 16px', display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 }}>
               <span class="h" style={{ fontSize: 16, fontWeight: 700, lineHeight: 1.2 }}>{v.title}</span>
               {v.desc && <span style={{ fontSize: 12.5, fontWeight: 600, lineHeight: 1.35 }}>{v.desc}</span>}
+              {v.at > 0 && <span style={{ fontSize: 12, color: 'var(--muted)' }}>criado em {fmtWhen(v.at)}</span>}
               {tab === 'pra' && !used && <button class="btn sm flat" style={{ alignSelf: 'flex-start', marginTop: 4, height: 36, borderRadius: 99 }} onClick={() => D.patchCouple({ ['vales.' + v.id + '.redeemedAt']: Date.now() })}>resgatar</button>}
-              {used && <span class="pop" style={{ alignSelf: 'flex-start', marginTop: 4, fontSize: 12, fontWeight: 600, background: 'var(--soft)', padding: '6px 12px', borderRadius: 99 }}>{tab === 'pra' ? 'resgatado · ' + pNick + ' recebeu o aviso' : 'resgatado por ' + pNick}</span>}
+              {used && <span class="pop" style={{ alignSelf: 'flex-start', marginTop: 4, fontSize: 12.5, lineHeight: 1.25, fontWeight: 600, background: 'var(--soft)', padding: '6px 10px', borderRadius: 8 }}>{tab === 'eu' ? pNick + ' usou' : 'usado'} em {fmtWhen(v.redeemedAt)}</span>}
               {tab === 'eu' && !used && <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--strong)' }}>esperando {pNick} resgatar</span>}
               {tab === 'eu' && <button class="link" style={{ alignSelf: 'flex-start', minHeight: 32, fontSize: 12 }} onClick={() => D.patchCouple({ ['vales.' + v.id]: D.delField() })}>apagar</button>}
             </div>

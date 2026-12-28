@@ -1,11 +1,13 @@
 // src/Entrada.jsx
 // boas-vindas, login, cadastro, conexão por código e apelidinhos
 import { useState, useEffect } from 'preact/hooks';
-import { Svg, Pix, Avatar, DateInput, shrinkImage } from './ui.jsx';
+import { Svg, Pix, Avatar, DateInput } from './ui.jsx';
+import { EscolheBicho, bichoDe } from './bichos.jsx';
+import { applyPalette, palFor } from './theme.js';
 import { IC } from './assets.js';
 import * as D from './data.js';
 import { share, copy, useBack, leaveApp } from './native.js';
-import { firstName, parseDateBR, birthdayError } from './util.js';
+import { firstName, parseDateBR, birthdayError, nickOf } from './util.js';
 
 function Top({ onBack, label }) {
   return (
@@ -26,7 +28,7 @@ const Page = ({ children, center }) => (
 );
 const Title = ({ children }) => <h1 class="h" style={{ margin: 0, fontSize: 30, fontWeight: 700, lineHeight: 1.1 }}>{children}</h1>;
 const Lead = ({ children }) => <p style={{ margin: '-4px 0 4px', fontSize: 14, fontWeight: 600, lineHeight: 1.45 }}>{children}</p>;
-const HeartBig = ({ color = '#4A2C3A', w = 92 }) => <Svg n="heart" w={w} color={color} />;
+const HeartBig = ({ color = 'var(--deep)', w = 92 }) => <Svg n="heart" w={w} color={color} />;
 
 // ---------- sem conta ----------
 export function Auth() {
@@ -49,7 +51,7 @@ export function Auth() {
       <Top />
       <Page center>
         <div class="float" style={{ width: 150, height: 150, borderRadius: '50%', background: 'rgba(255,255,255,.7)', border: '1px solid #fff',
-          boxShadow: '0 0 0 10px rgba(255,255,255,.45), 0 20px 40px -20px rgba(74,44,58,.4)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          boxShadow: '0 0 0 10px rgba(255,255,255,.45), 0 20px 40px -20px rgba(var(--deep-rgb),.4)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
           <HeartBig />
         </div>
         <h1 class="h" style={{ margin: '6px 0 0', fontSize: 36, fontWeight: 700 }}>Ganka</h1>
@@ -97,27 +99,21 @@ export function Auth() {
 }
 
 // ---------- cadastro: uma coisa de cada vez ----------
-const STEPS = ['nome', 'email', 'senha', 'sobre', 'foto'];
+const STEPS = ['nome', 'email', 'senha', 'sobre', 'bichinho'];
 
 function SignUp({ onExit }) {
   const [i, setI] = useState(0);
-  const [f, setF] = useState({ name: '', pronoun: '', email: '', password: '', confirm: '', birthday: '', cycles: null, photo: '' });
+  const [f, setF] = useState({ name: '', pronoun: '', email: '', password: '', confirm: '', birthday: '', cycles: null, avatar: null });
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const step = STEPS[i];
-  const put = (k, v) => { setErr(''); setF((o) => ({ ...o, [k]: v })); };
+  const put = (k, v) => { setErr(''); if (k === 'pronoun') applyPalette(palFor(v)); setF((o) => ({ ...o, [k]: v })); };
   const set = (k) => (e) => put(k, e.target.value);
   const goTo = (n) => { setErr(''); setI(n); };
   const back = () => { if (busy) return; if (i > 0) goTo(i - 1); else onExit(); };
 
   // botão voltar do Android volta um passo em vez de sair do app
   useBack(back);
-
-  const pickPhoto = async (e) => {
-    const file = e.target.files && e.target.files[0];
-    if (!file) return;
-    try { put('photo', await shrinkImage(file, 240, 0.8)); } catch (x) { setErr('não consegui abrir essa foto. Tenta outra'); }
-  };
 
   const problem = () => {
     if (step === 'nome') return !f.name.trim() ? 'qual é o seu nome?' : !f.pronoun ? 'conta pra gente: “ela” ou “ele”?' : '';
@@ -133,7 +129,7 @@ function SignUp({ onExit }) {
     if (p) return setErr(p);
     if (i < STEPS.length - 1) return goTo(i + 1);
     setErr(''); setBusy(true);
-    try { await D.signUp({ ...f, birthday: parseDateBR(f.birthday) || '' }); }
+    try { await D.signUp({ ...f, avatar: f.avatar || bichoDe(f), palette: palFor(f.pronoun), birthday: parseDateBR(f.birthday) || '' }); }
     catch (x) {
       if (/email/.test((x && x.code) || '')) setI(STEPS.indexOf('email')); // problema no e-mail: volta pro passo dele
       setErr(D.errMsg(x));
@@ -189,19 +185,15 @@ function SignUp({ onExit }) {
             </div>
           </>
         )}
-        {step === 'foto' && (
+        {step === 'bichinho' && (
           <>
-            <Title>quer colocar uma foto?</Title>
-            <Lead>ela aparece pro outro no cutucão, nos recados e no calendário. Dá pra deixar pra depois.</Lead>
-            <label aria-label="Escolher foto de perfil" style={{ width: 150, height: 150, alignSelf: 'center', margin: '8px 0', borderRadius: '50%', border: '3px solid var(--alt)', background: 'var(--soft)',
-              display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', cursor: 'pointer' }}>
-              {f.photo ? <img src={f.photo} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : <Pix src={IC.camera} w={60} />}
-              <input type="file" accept="image/*" onChange={pickPhoto} style={{ display: 'none' }} />
-            </label>
+            <Title>escolhe o seu bichinho</Title>
+            <Lead>é ele que o seu amor vai ver no app. Dá pra trocar depois no perfil.</Lead>
+            <EscolheBicho value={f.avatar || bichoDe(f)} onPick={(v) => put('avatar', v)} />
           </>
         )}
         {err && <div class="err" role="alert">{err}</div>}
-        <button class="btn" disabled={busy}>{busy ? 'criando…' : step === 'foto' ? (f.photo ? 'criar conta' : 'criar conta sem foto') : 'continuar'}</button>
+        <button class="btn" disabled={busy}>{busy ? 'criando…' : step === 'bichinho' ? 'criar conta' : 'continuar'}</button>
       </form>
     </>
   );
@@ -329,13 +321,10 @@ export function Waiting({ me, couple }) {
 // ---------- acabaram de conectar: festa + apelidinhos ----------
 export function Celebrate({ me, partner, onDone }) {
   const [step, setStep] = useState('yay');
-  const [nicks, setNicks] = useState(me.nicks || []);
-  const [inp, setInp] = useState('');
+  const [inp, setInp] = useState(nickOf(me));
   const pn = firstName(partner && partner.name) || 'seu amor';
-  const add = () => { const v = inp.trim(); if (v && !nicks.includes(v)) setNicks([...nicks, v]); setInp(''); };
   const finish = async () => {
-    const list = inp.trim() && !nicks.includes(inp.trim()) ? [...nicks, inp.trim()] : nicks;
-    await D.updateMe({ nicks: list });
+    await D.updateMe({ nicks: inp.trim() ? [inp.trim()] : [] });
     onDone();
   };
   if (step === 'yay') return (
@@ -353,19 +342,11 @@ export function Celebrate({ me, partner, onDone }) {
   return (
     <Page>
       <Title>como você chama {pn}?</Title>
-      <p style={{ margin: '-4px 0 4px', fontSize: 14, fontWeight: 500, lineHeight: 1.45 }}>é assim que {pn} vai aparecer pra você no app: no início, nos recados e nas notificações. Pode ter mais de um, eles vão se revezando.</p>
-      <form style={{ display: 'flex', gap: 8, alignItems: 'flex-end' }} onSubmit={(e) => { e.preventDefault(); add(); }}>
-        <label class="field" style={{ flex: 1 }}>apelidinho<input class="input" value={inp} onInput={(e) => setInp(e.target.value)} placeholder="ex: Nene" /></label>
-        <button class="btn sm">adicionar</button>
-      </form>
-      <div class="chips">
-        {nicks.map((n) => (
-          <button key={n} class="chip" style={{ background: 'var(--card)' }} aria-label={'Remover ' + n} onClick={() => setNicks(nicks.filter((x) => x !== n))}>{n}<Svg n="x" w={10} /></button>
-        ))}
-      </div>
+      <p style={{ margin: '-4px 0 4px', fontSize: 14, fontWeight: 500, lineHeight: 1.45 }}>é assim que {pn} vai aparecer pra você no app: no início, nos recados e nas notificações. Escolhe o seu favorito.</p>
+      <label class="field">apelidinho<input class="input" value={inp} maxLength={30} onInput={(e) => setInp(e.target.value)} placeholder="ex: Nene" /></label>
       <div class="card" style={{ padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: 4 }}>
         <span style={{ fontSize: 11, fontWeight: 600, letterSpacing: 1, textTransform: 'uppercase' }}>prévia da notificação</span>
-        <span class="h" style={{ fontSize: 16, fontWeight: 700 }}>{(nicks[0] || inp.trim() || pn) + ' pensou em ti'}</span>
+        <span class="h" style={{ fontSize: 16, fontWeight: 700 }}>{(inp.trim() || pn) + ' pensou em ti'}</span>
         <span style={{ fontSize: 13, fontWeight: 500 }}>“vi um gatinho e lembrei de você”</span>
       </div>
       <button class="btn" onClick={finish}>entrar no Ganka</button>

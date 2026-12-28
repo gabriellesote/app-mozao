@@ -1,7 +1,6 @@
 // src/regicons.jsx
-// ícones em pixel art do registro do dia, desenhados aqui mesmo (cada letra é uma cor)
-const C = { k: '#4A2C3A', p: '#E05A86', P: '#F7B3C6', w: '#FFFFFF', y: '#FFD45C', o: '#F2A541', b: '#A9D8F5', B: '#5B9BD5', v: '#CDBBF2', V: '#8F6FD0',
-  r: '#C21E4F', g: '#E0DADF', G: '#8FD6AE', n: '#C08A5A', s: '#FFDCC2', c: 'currentColor' };
+// ícones em pixel art do registro do dia, desenhados aqui mesmo (cada letra é uma cor, ver pixel.jsx)
+import { Grid } from './pixel.jsx';
 
 // carinha redonda 11x11: cor + desenho de olhos e boca (linhas 3 a 8, colunas 1 a 9)
 const HEAD = ['...kkkkk...', '.kkfffffkk.', '.kfffffffk.', 'kfffffffffk', 'kfffffffffk', 'kfffffffffk', 'kfffffffffk', 'kfffffffffk', '.kfffffffk.', '.kkfffffkk.', '...kkkkk...'];
@@ -35,11 +34,11 @@ const G = {
   acne: face('s', ['..k...k..', '..k...k.r', 'r........', '.......r.', 'r.kkkkk..', '......r..']),
   costas: ['...kkkkk...', '...ksssk...', '.kkksssskk.', 'kssssgssssk', 'kskssgssksk', 'kskssrssksk', 'kskrrrrrksk', 'kskssrssksk', '.kkssgsskk.', '..ksssssk..', '..kkkkkkk..'],
   nausea: face('G', ['.k.k.k.k.', '..k...k..', '.k.k.k.k.', '.........', '..k.k.k..', '...k.k...']),
-  doce: ['.....r.....', '...kkkkk...', '..kPPwPPk..', '.kPPPPPwPk.', 'kPwPPPPPPPk', 'kPPPPwPPPPk', '.kkkkkkkkk.', '..kononok..', '..kononok..', '...kkkkk...'],
-  inchaco: ['...kkkkk...', '..kPPPPPk..', '.kPwwPPPPk.', '.kPwPPPPPk.', '.kPPPPPPPk.', '.kPPPPPPPk.', '..kPPPPPk..', '...kkPkk...', '.....k.....', '....k......', '.....k.....'],
+  doce: ['.....r.....', '...kkkkk...', '..kHHwHHk..', '.kHHHHHwHk.', 'kHwHHHHHHHk', 'kHHHHwHHHHk', '.kkkkkkkkk.', '..kononok..', '..kononok..', '...kkkkk...'],
+  inchaco: ['...kkkkk...', '..kHHHHHk..', '.kHwwHHHHk.', '.kHwHHHHHk.', '.kHHHHHHHk.', '.kHHHHHHHk.', '..kHHHHHk..', '...kkHkk...', '.....k.....', '....k......', '.....k.....'],
   colica: ['kkk.....kkk', 'kPPkkkkkPPk', '.kkPPPPPkk.', 'kk.kPPPk.kk', 'kwkkPPPkkwk', 'kk.kPrPk.kk', '...kPrPk...', '....kPk....', '....kPk....', '....kkk....'],
-  sutia: ['.k.......k.', '.k.......k.', '.kk.....kk.', 'kPPk...kPPk', 'kPPPk.kPPPk', 'kPwPPkPPwPk', 'kPPPPkPPPPk', '.kPPk.kPPk.', '..kk...kk..'],
-  barriga: ['.kk.....kk.', '.ksk...ksk.', '..ksssssk..', '..kssrssk..', '..ksrrrsk..', '.ksssrsssk.', '.ksssssssk.', '.ksssksssk.', 'kpppppppppk', 'kpppppppppk', '.kkkkkkkkk.'],
+  sutia: ['.k.......k.', '.k.......k.', '.kk.....kk.', 'kHHk...kHHk', 'kHHHk.kHHHk', 'kHwHHkHHwHk', 'kHHHHkHHHHk', '.kHHk.kHHk.', '..kk...kk..'],
+  barriga: ['.kk.....kk.', '.ksk...ksk.', '..ksssssk..', '..kssrssk..', '..ksrrrsk..', '.ksssrsssk.', '.ksssssssk.', '.ksssksssk.', 'khhhhhhhhhk', 'khhhhhhhhhk', '.kkkkkkkkk.'],
   // libido
   fogo3: ['.....k.....', '....kpk....', '...kppk.k..', '..kpppkkpk.', '.kpppppppk.', '.kppoooppk.', 'kppooyooppk', 'kpooyyyoopk', '.kpoyyyopk.', '..kkkkkkk..'],
   fogo2: ['...........', '.....k.....', '....kok....', '...kook....', '..koooook..', '..kooyook..', '..koyyyok..', '...kyyyk...', '....kkk....'],
@@ -59,7 +58,7 @@ const G = {
   // nós dois (tudo em metáfora)
   nao: ['.kk...kk...', 'kggk.kggk..', 'kgggkgggk..', 'kgggggggk..', 'kgggggggk..', '.kgggggkVVV', '..kgggk..V.', '...kgk..V..', '....k...VVV'],
   protegido: ['.....k.....', '..kkkbkkk..', '.kbbbbbbbk.', 'kbbpbbbpbbk', 'kbpppbpppbk', 'kbbpppppbbk', 'kbbbpppbbbk', '.kbbbpbbbk.', '..kbbbbbk..', '...kbbbk...', '....kkk....'],
-  semprot: ['.kk...kk.', 'kppk.kppk', 'kpwpkpppk', 'kpppppppk', 'kpppppppk', '.kpppppk.', '..kpppk..', '...kpk...', '....k....'],
+  semprot: ['.kk...kk.', 'khhk.khhk', 'khwhkhhhk', 'khhhhhhhk', 'khhhhhhhk', '.khhhhhk.', '..khhhk..', '...khk...', '....k....'],
   boca: ['...kk.kk...', '..kppkppk..', '.kpppppppk.', 'kppkkkkkppk', 'kkkwwwwwkkk', 'kppkkkkkppk', '.kpppppppk.', '..kpPPPpk..', '...kkkkk...'],
   pessego: ['.....kkk...', '....kGGGk..', '..kkkkGkk..', '.kssoksssk.', 'ksssokssssk', 'ksssokssssk', 'kPssokssPPk', 'kPPsokPPPPk', '.kPPokPPPk.', '..kkkkkkk..'],
   mao: ['....kk.....', '...kssk....', '...ksskkk..', '...kssksskk', '.kkksssssk.', 'kssksssssk.', 'kssssssssk.', '.ksssssssk.', '..ksssssk..', '..kkkkkkk..'],
@@ -72,22 +71,7 @@ const G = {
   teclado: ['ccccccccccc', 'c.........c', 'c.c.c.c.c.c', 'c.........c', 'c.c.c.c.c.c', 'c.........c', 'c..ccccc..c', 'c.........c', 'ccccccccccc']
 };
 
-const cache = {};
-function runs(n) {
-  if (cache[n]) return cache[n];
-  const out = [], rows = G[n];
-  rows.forEach((row, y) => { for (let x = 0; x < row.length;) { let e = x + 1; while (e < row.length && row[e] === row[x]) e++; if (row[x] !== '.') out.push([x, y, e - x, C[row[x]]]); x = e; } });
-  return (cache[n] = { out, w: Math.max(...rows.map((r) => r.length)), h: rows.length });
-}
-export function Px({ n, w = 30 }) {
-  const { out, w: gw, h: gh } = runs(n), s = Math.max(gw, gh);
-  return (
-    <svg width={w} height={w} viewBox={`${(gw - s) / 2} ${(gh - s) / 2} ${s} ${s}`} shape-rendering="crispEdges" aria-hidden="true" style={{ flex: 'none', display: 'block' }}>
-      {out.map(([x, y, l, c], i) => <rect key={i} x={x} y={y} width={l} height="1" fill={c} />)}
-    </svg>
-  );
-}
-export const ICON_NAMES = Object.keys(G);
+export const Px = ({ n, w = 30 }) => <Grid rows={G[n]} w={w} square />;
 
 // qual desenho vai em cada opção (o texto salvo continua igual ao de antes)
 const MAP = {

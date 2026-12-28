@@ -33,6 +33,9 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_paths"></meta-data>
         </provider>
+        <!-- aparência dos avisos que chegam com o app fechado -->
+        <meta-data android:name="com.google.firebase.messaging.default_notification_icon" android:resource="@drawable/ic_stat_heart" />
+        <meta-data android:name="com.google.firebase.messaging.default_notification_channel_id" android:value="carinho" />
     </application>
 
     <!-- Permissions -->

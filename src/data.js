@@ -68,20 +68,24 @@ const soon = (p) => Promise.race([p, new Promise((r) => setTimeout(() => r(PENDI
 export const onAuth = (cb) => (configured ? onAuthStateChanged(auth, cb) : (cb(null), () => {}));
 export const currentUid = () => auth && auth.currentUser && auth.currentUser.uid;
 
-export async function signUp({ name, email, password, birthday, cycles, pronoun, photo }) {
+export async function signUp({ name, email, password, birthday, cycles, pronoun, avatar, palette }) {
   if (!name.trim()) throw fail('qual é o seu nome?');
   if ((password || '').length < 8) throw fail('a senha precisa ter pelo menos 8 caracteres');
   const cred = await createUserWithEmailAndPassword(auth, email.trim(), password);
   await updateProfile(cred.user, { displayName: name.trim() });
   await rulesGuard(setDoc(doc(db, 'users', cred.user.uid), {
     name: name.trim(), email: email.trim(), birthday: birthday || '', cycles: !!cycles, pronoun: pronoun || 'ela',
-    photo: photo || '', nicks: [], palette: 'rosa', coupleId: null, createdAt: serverTimestamp(),
+    photo: '', avatar: avatar || null, nicks: [], palette: palette || 'rosa', coupleId: null, createdAt: serverTimestamp(),
     notif: { manha: { on: true, time: '08:00' }, almoco: { on: true, time: '12:30' }, tarde: { on: true, time: '16:00' }, janta: { on: true, time: '20:00' }, madrugada: { on: false, time: '03:00' } }
   }));
   return cred.user;
 }
 export const logIn = (email, password) => signInWithEmailAndPassword(auth, email.trim(), password);
-export const logOut = () => signOut(auth);
+export async function logOut() {
+  // este celular para de receber os avisos desta conta
+  try { await soon(updateDoc(doc(db, 'users', currentUid()), { push: deleteField() })); } catch (e) { /* sai mesmo assim */ }
+  return signOut(auth);
+}
 export const resetPassword = (email) => sendPasswordResetEmail(auth, email.trim());
 
 export function watchUser(id, cb) {
