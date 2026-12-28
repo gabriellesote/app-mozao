@@ -13,7 +13,7 @@
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body, #app { margin: 0; height: 100%; }
 body {
-  font-family: 'Jersey 10', monospace; color: var(--deep); overscroll-behavior: none;
+  font-family: 'Jersey 10', monospace; color: var(--deep); overscroll-behavior: none; overflow-wrap: anywhere;
   background: linear-gradient(180deg, var(--alt) 0%, var(--soft) 45%, var(--bg) 100%) fixed;
   -webkit-user-select: none; user-select: none;
 }
@@ -41,6 +41,8 @@ img.pix { display: block; image-rendering: pixelated; height: auto; }
 .btn { height: 52px; border: none; border-radius: 10px; background: var(--strong); color: #fff;
   font-size: 15px; font-weight: 600; box-shadow: 4px 4px 0 var(--deep); padding: 0 18px;
   display: inline-flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none; }
+/* palavra curta de botão não pode quebrar no meio */
+.btn, .btn-ghost, .link, .seg button { overflow-wrap: break-word; }
 .btn.sm { height: 44px; font-size: 14px; box-shadow: none; }
 .btn.flat { box-shadow: none; }
 .btn-ghost { height: 52px; border-radius: 10px; border: 2px solid var(--alt); background: #fff; color: var(--deep);
@@ -115,7 +117,13 @@ html.typing .scroll, html.typing .sheet { padding-bottom: 55vh; }
 .d1 { animation: dots 1.2s infinite } .d2 { animation: dots 1.2s .2s infinite } .d3 { animation: dots 1.2s .4s infinite }
 .mL { animation: meetL .7s cubic-bezier(.2,.7,.3,1) both } .mR { animation: meetR .7s cubic-bezier(.2,.7,.3,1) both }
 .pH { animation: popH .6s .6s cubic-bezier(.2,.7,.3,1) both }
-.exp { overflow: hidden; transition: max-height .5s cubic-bezier(.4,0,.2,1), opacity .35s ease; }
+/* parte que abre e fecha: aberta não tem altura máxima, pra texto comprido nunca ser cortado */
+.exp { overflow: hidden; max-height: 0; opacity: 0; visibility: hidden; }
+.exp.open { max-height: none; opacity: 1; visibility: visible; animation: expIn .35s ease; }
+@keyframes expIn { from { opacity: 0; transform: translateY(-8px) } to { opacity: 1; transform: none } }
+.time { height: 36px; width: 60px; flex: none; padding: 0; text-align: center; border-radius: 12px; border: 2px solid var(--alt); background: var(--bg); font-size: 13px; font-weight: 600; }
+@media (max-width: 340px) { .time { width: 50px; font-size: 12px; } }
+.time::-webkit-calendar-picker-indicator { display: none; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }

@@ -1,15 +1,15 @@
 // src/screens/Days.jsx
 // calendário, registro do dia, lembretes e pergunta do dia
 import { useState } from 'preact/hooks';
-import { Svg, Pix, Seg, Avatar, Empty } from '../ui.jsx';
+import { Svg, Pix, Seg, Avatar, Empty, DateField, Exp } from '../ui.jsx';
 import { IC } from '../assets.js';
 import * as D from '../data.js';
 import { MONTHS, MON3, WEEK, pad, dkey, parseKey, addDays, fmtShort } from '../util.js';
 import { questionFor } from '../seed.js';
 
 // dia escolhido, compartilhado entre calendário e registro
-let SEL = null;
-const getSel = () => SEL || dkey();
+let SEL = null; // { k: dia, on: quando escolheu }: virou o dia, volta pra hoje
+const getSel = () => (SEL && SEL.on === dkey() ? SEL.k : dkey());
 
 const REG = {
   humorF: ['calma', 'feliz', 'energética', 'alegre', 'mudanças de humor', 'irritada', 'triste', 'ansiosa', 'desanimada', 'sensível', 'pouca energia', 'apática', 'confusa', 'muito autocrítica'],
@@ -39,7 +39,7 @@ function dayInfo(ctx, key) {
 export function Calendario({ ctx }) {
   const { couple, me, partner, myId, pId, pNick, nav } = ctx;
   const [sel, setSelS] = useState(getSel());
-  const setSel = (k) => { SEL = k; setSelS(k); };
+  const setSel = (k) => { SEL = { k, on: dkey() }; setSelS(k); };
   const sd = parseKey(sel);
   const [ym, setYm] = useState([sd.getFullYear(), sd.getMonth()]);
   const [y, m] = ym;
@@ -138,16 +138,16 @@ export function Calendario({ ctx }) {
         ))}
         {!events.length && !sums.length && <span style={{ fontSize: 13, fontWeight: 600 }}>nada marcado nesse dia ainda</span>}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0,1fr))', gap: 8 }}>
-          <button onClick={() => nav('registro')} style={{ minHeight: 92, border: 'none', borderRadius: 10, background: 'var(--strong)', color: '#fff', padding: 12, display: 'flex', flexDirection: 'column', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8, textAlign: 'left', boxShadow: '0 12px 24px -12px rgba(74,44,58,.55)' }}>
+          <button onClick={() => nav('registro')} disabled={sel > today} style={{ minHeight: 92, border: 'none', borderRadius: 10, background: 'var(--strong)', color: '#fff', padding: 12, display: 'flex', flexDirection: 'column', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8, textAlign: 'left', boxShadow: '0 12px 24px -12px rgba(74,44,58,.55)' }}>
             <span style={{ width: 38, height: 38, borderRadius: 13, background: 'rgba(255,255,255,.18)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Pix src={IC.notepad} w={23} /></span>
-            <span style={{ display: 'flex', flexDirection: 'column', gap: 1 }}><span style={{ fontSize: 14, fontWeight: 700 }}>registrar o dia</span><span style={{ fontSize: 11, fontWeight: 500, color: 'rgba(255,255,255,.85)' }}>humor, corpo, remédios</span></span>
+            <span style={{ display: 'flex', flexDirection: 'column', gap: 1 }}><span style={{ fontSize: 14, fontWeight: 700 }}>registrar o dia</span><span style={{ fontSize: 11, fontWeight: 500, color: 'rgba(255,255,255,.85)' }}>{sel > today ? 'esse dia ainda não chegou' : 'humor, corpo, remédios'}</span></span>
           </button>
           <button onClick={() => setEvOpen(!evOpen)} aria-expanded={evOpen ? 'true' : 'false'} style={{ minHeight: 92, borderRadius: 10, border: '2px solid var(--alt)', background: 'var(--card)', color: 'var(--deep)', padding: 12, display: 'flex', flexDirection: 'column', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8, textAlign: 'left' }}>
             <span class="tile" style={{ width: 38, height: 38, borderRadius: 13 }}><Pix src={IC.star} w={23} /></span>
             <span style={{ display: 'flex', flexDirection: 'column', gap: 1 }}><span style={{ fontSize: 14, fontWeight: 700 }}>{evOpen ? 'cancelar' : 'data importante'}</span><span style={{ fontSize: 11, fontWeight: 500 }}>{evOpen ? 'fechar o formulário' : 'pra lembrar pra sempre'}</span></span>
           </button>
         </div>
-        <div class="exp" style={{ maxHeight: evOpen ? 600 : 0, opacity: evOpen ? 1 : 0 }}>
+        <Exp open={evOpen}>
           <div style={{ background: 'var(--card)', borderRadius: 10, padding: 14, display: 'flex', flexDirection: 'column', gap: 12, marginTop: 2 }}>
             <span style={{ fontSize: 12.5, fontWeight: 500, lineHeight: 1.4 }}>uma data que vocês querem lembrar pra sempre: aniversário de namoro, viagem, show, o dia do pedido…</span>
             <label class="field" style={{ fontSize: 12 }}>nome da data em {sd.getDate()} de {MONTHS[sd.getMonth()]}
@@ -166,7 +166,7 @@ export function Calendario({ ctx }) {
               </div>
             ))}
           </div>
-        </div>
+        </Exp>
       </div>
       <span style={{ fontSize: 12, fontWeight: 600, textAlign: 'center' }}>tudo que um marca aparece na hora no calendário do outro</span>
     </>
@@ -175,8 +175,8 @@ export function Calendario({ ctx }) {
 
 export function Registro({ ctx }) {
   const { couple, me, myId, back, pNick } = ctx;
-  const [sel, setSelS] = useState(getSel());
-  const setSel = (k) => { SEL = k; setSelS(k); };
+  const [sel, setSelS] = useState(getSel() > dkey() ? dkey() : getSel());
+  const setSel = (k) => { SEL = { k, on: dkey() }; setSelS(k); };
   const [tab, setTab] = useState('me');
   const [med, setMed] = useState('');
   const sd = parseKey(sel);
@@ -282,11 +282,16 @@ export function Registro({ ctx }) {
 }
 
 export function Lembretes({ ctx }) {
-  const { couple, myId, pId, pNick, nameOf } = ctx;
-  const [f, setF] = useState({ text: '', to: pId, date: dkey(), time: '20:00' });
+  const { couple, myId, pId, pNick, nameOf, toast } = ctx;
+  // depois das 20h o padrão já é amanhã
+  const [f, setF] = useState({ text: '', to: pId, date: new Date().getHours() < 20 ? dkey() : addDays(dkey(), 1), time: '20:00' });
   const all = Object.entries(couple.rems || {}).map(([id, r]) => ({ id, ...r })).sort((a, b) => (a.done - b.done) || (a.date + a.time).localeCompare(b.date + b.time));
   const add = async () => {
-    if (!f.text.trim() || !f.date) return;
+    if (!f.text.trim()) return;
+    if (!f.date) return toast('confere a data: dia, mês e ano, tipo 22/12/2026');
+    const [hh, mm] = (f.time || '09:00').split(':').map(Number), when = parseKey(f.date);
+    when.setHours(hh, mm);
+    if (when.getTime() <= Date.now()) return toast('esse horário já passou. Escolhe um mais pra frente');
     await D.patchCouple({ ['rems.' + D.newKey()]: { text: f.text.trim(), to: f.to, from: myId, date: f.date, time: f.time || '09:00', done: false, at: Date.now() } });
     setF({ ...f, text: '' });
   };
@@ -299,7 +304,7 @@ export function Lembretes({ ctx }) {
           <Seg items={[[pId, pNick], [myId, 'pra mim']]} value={f.to} onPick={(v) => setF({ ...f, to: v })} />
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0,1fr))', gap: 8 }}>
-          <label class="field" style={{ fontSize: 12 }}>dia<input class="input" type="date" min={dkey()} value={f.date} onInput={(e) => setF({ ...f, date: e.target.value })} /></label>
+          <label class="field" style={{ fontSize: 12 }}>dia<DateField value={f.date} onPick={(date) => setF((o) => ({ ...o, date }))} /></label>
           <label class="field" style={{ fontSize: 12 }}>hora<input class="input" type="time" value={f.time} onInput={(e) => setF({ ...f, time: e.target.value })} /></label>
         </div>
         <button class="btn sm flat" style={{ height: 50 }} onClick={add} disabled={!f.text.trim()}>criar lembrete</button>

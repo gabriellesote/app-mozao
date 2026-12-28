@@ -1,11 +1,10 @@
 // src/Entrada.jsx
 // boas-vindas, login, cadastro, conexão por código e apelidinhos
-import { useState, useEffect, useRef } from 'preact/hooks';
-import { App as CapApp } from '@capacitor/app';
+import { useState, useEffect } from 'preact/hooks';
 import { Svg, Pix, Avatar, DateInput, shrinkImage } from './ui.jsx';
 import { IC } from './assets.js';
 import * as D from './data.js';
-import { share, copy, isNative } from './native.js';
+import { share, copy, useBack, leaveApp } from './native.js';
 import { firstName, parseDateBR, birthdayError } from './util.js';
 
 function Top({ onBack, label }) {
@@ -38,6 +37,7 @@ export function Auth() {
   const [info, setInfo] = useState('');
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
   const go = (s) => { setErr(''); setInfo(''); setStep(s); };
+  useBack(step === 'cadastro' ? null : () => (step === 'welcome' ? leaveApp() : go(step === 'reset' ? 'login' : 'welcome')));
 
   const run = async (fn) => {
     setErr(''); setBusy(true);
@@ -65,7 +65,7 @@ export function Auth() {
   if (step === 'login') return (
     <>
       <Top onBack={() => go('welcome')} />
-      <form class="in wrap" style={{ padding: '24px 22px 40px', display: 'flex', flexDirection: 'column', gap: 16 }}
+      <form class="in wrap" noValidate style={{ padding: '24px 22px 40px', display: 'flex', flexDirection: 'column', gap: 16 }}
         onSubmit={(e) => { e.preventDefault(); run(() => D.logIn(f.email, f.password)); }}>
         <Title>que bom te ver de novo</Title>
         <Lead>entra pra ver o que te espera hoje</Lead>
@@ -81,7 +81,7 @@ export function Auth() {
   if (step === 'reset') return (
     <>
       <Top onBack={() => go('login')} />
-      <form class="in wrap" style={{ padding: '24px 22px 40px', display: 'flex', flexDirection: 'column', gap: 16 }}
+      <form class="in wrap" noValidate style={{ padding: '24px 22px 40px', display: 'flex', flexDirection: 'column', gap: 16 }}
         onSubmit={(e) => { e.preventDefault(); run(async () => { await D.resetPassword(f.email); setInfo('pronto! Olha seu e-mail (e o spam) pra criar uma senha nova.'); }); }}>
         <Title>esqueceu a senha?</Title>
         <Lead>a gente manda um link pro seu e-mail pra você criar outra</Lead>
@@ -111,13 +111,7 @@ function SignUp({ onExit }) {
   const back = () => { if (busy) return; if (i > 0) goTo(i - 1); else onExit(); };
 
   // botão voltar do Android volta um passo em vez de sair do app
-  const backRef = useRef(back);
-  backRef.current = back;
-  useEffect(() => {
-    if (!isNative) return;
-    const h = CapApp.addListener('backButton', () => backRef.current());
-    return () => { h.then((x) => x.remove()); };
-  }, []);
+  useBack(back);
 
   const pickPhoto = async (e) => {
     const file = e.target.files && e.target.files[0];
@@ -220,6 +214,7 @@ export function Connect({ me }) {
   const [inv, setInv] = useState(null);
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
+  useBack(() => (step === 'digitar' ? setStep('choose') : leaveApp()));
 
   useEffect(() => {
     const c = D.normCode(code);
@@ -298,6 +293,7 @@ export function Waiting({ me, couple }) {
   const [code, setCode] = useState(couple.inviteCode);
   const [inv, setInv] = useState(null);
   const [copied, setCopied] = useState(false);
+  useBack(leaveApp);
   useEffect(() => { setCode(couple.inviteCode); }, [couple.inviteCode]);
   useEffect(() => { if (code) D.peekInvite(code).then(setInv).catch(() => {}); }, [code]);
   const expired = inv && inv.expiresAt && inv.expiresAt.toMillis() < Date.now();

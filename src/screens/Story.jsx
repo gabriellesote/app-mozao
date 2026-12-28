@@ -1,7 +1,7 @@
 // src/screens/Story.jsx
 // conquistas, coisas pra fazer juntos, cartas "abra quando" e vale-presentes
 import { useState } from 'preact/hooks';
-import { Svg, Pix, Sheet, Seg, Empty, Switch } from '../ui.jsx';
+import { Svg, Pix, Sheet, Seg, Empty, Switch, DateField, Exp } from '../ui.jsx';
 import { IC, ACH_ICONS } from '../assets.js';
 import * as D from '../data.js';
 import { dkey, fmtShort, fmtLong } from '../util.js';
@@ -22,10 +22,11 @@ export function Conquistas({ ctx }) {
   const save = async () => {
     const e = edit;
     if (!e.title.trim()) return;
-    if (!e.locked && !e.date) return toast('escolhe a data em que aconteceu');
+    if (!e.locked && !e.date) return toast('confere a data em que aconteceu: dia, mês e ano');
+    if (!e.locked && e.date > dkey()) return toast('essa data ainda não chegou. Marca como “ainda vai vir”');
     const id = e.id || D.newKey();
     const base = all.find((a) => a.id === id) || {};
-    await D.patchCouple({ ['ach.' + id]: { icon: e.icon || 'star', order: base.order != null ? base.order : all.length + 1, title: e.title.trim(), desc: e.desc.trim(), gold: !!e.gold, locked: !!e.locked, date: e.locked ? '' : e.date, by: ctx.myId } });
+    await D.patchCouple({ ['ach.' + id]: { icon: e.icon || 'star', order: base.order != null ? base.order : all.length + 1, title: e.title.trim(), desc: e.desc.trim(), gold: !!e.gold, locked: !!e.locked, date: e.locked ? '' : e.date, by: ctx.myId, ...(e.approx && !e.locked ? { approx: e.approx } : {}) } });
     setEdit(null); setOpen(id);
   };
   const remove = async () => { await D.patchCouple({ ['ach.' + edit.id]: D.delField() }); setEdit(null); };
@@ -71,7 +72,7 @@ export function Conquistas({ ctx }) {
                   <span style={{ width: 38, height: 38, flex: 'none', borderRadius: 12, display: 'flex', alignItems: 'center', justifyContent: 'center', ...tile }}>
                     <Pix src={L ? IC.lock : ACH_ICONS[a.icon] || IC.sparkles} w={24} />
                   </span>
-                  <span class="h" style={{ fontSize: 13.5, fontWeight: 600, lineHeight: 1.15, color: titleColor }}>{a.title}</span>
+                  <span class="h" style={{ fontSize: 'min(13.5px, 3.6vw)', fontWeight: 600, lineHeight: 1.15, color: titleColor }}>{a.title}</span>
                 </button>
                 <div style={{ width: 44, display: 'flex', justifyContent: 'center', paddingTop: 11 }}>
                   <span class={g && !L ? 'glow' : ''} style={{ width: 30, height: 30, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', ...node }}>
@@ -82,7 +83,7 @@ export function Conquistas({ ctx }) {
                   {L ? 'em breve' : a.approx ? a.approx.replace('de ', '') : fmtShort(a.date)}
                 </span>
               </div>
-              <div class="exp" style={{ maxHeight: isOpen ? 520 : 0, opacity: isOpen ? 1 : 0, position: 'relative' }}>
+              <Exp open={isOpen}>
                 <div style={{ marginTop: 12, borderRadius: 10, padding: 16, display: 'flex', flexDirection: 'column', gap: 6, ...card }}>
                   {g && <span style={{ alignSelf: 'flex-start', fontSize: 10, fontWeight: 600, letterSpacing: '.6px', textTransform: 'uppercase', padding: '3px 9px', borderRadius: 99, ...(L ? { border: '1.5px dashed #E9B949', color: '#F2D48A' } : { background: 'linear-gradient(90deg,#F7D46B,#E0A92E)', color: '#4A3200' }) }}>{L ? 'lendária · bloqueada' : 'conquista lendária'}</span>}
                   <span class="h" style={{ fontSize: 18, fontWeight: 600, lineHeight: 1.2, color: titleColor }}>{a.title}</span>
@@ -93,7 +94,7 @@ export function Conquistas({ ctx }) {
                     <button class="btn-ghost sm" style={{ background: 'transparent', color: '#fff', borderColor: 'rgba(255,255,255,.4)' }} onClick={() => setEdit({ ...a, date: a.date || '' })}>editar</button>
                   </div>
                 </div>
-              </div>
+              </Exp>
             </div>
           );
         })}
@@ -106,7 +107,7 @@ export function Conquistas({ ctx }) {
           <div class="field">já aconteceu?
             <Seg items={[['sim', 'já aconteceu'], ['nao', 'ainda vai vir']]} value={edit.locked ? 'nao' : 'sim'} onPick={(v) => setEdit({ ...edit, locked: v === 'nao' })} />
           </div>
-          {!edit.locked && <label class="field">quando<input class="input" type="date" value={edit.date} onInput={(e) => setEdit({ ...edit, date: e.target.value, approx: '' })} /></label>}
+          {!edit.locked && <label class="field">quando<DateField value={edit.date} onPick={(date) => setEdit((o) => ({ ...o, date, approx: '' }))} /></label>}
           <label class="field">a história<textarea class="input" rows={4} value={edit.desc} onInput={(e) => setEdit({ ...edit, desc: e.target.value })} placeholder="conta como foi…" /></label>
           <div class="field">ícone
             <div class="chips">
@@ -192,7 +193,7 @@ export function Juntos({ ctx }) {
 
 // ---------------- cartas "abra quando" ----------------
 export function Cartas({ ctx }) {
-  const { couple, myId, pId, pNick } = ctx;
+  const { couple, myId, pId, pNick, toast } = ctx;
   const [tab, setTab] = useState('pra');
   const [open, setOpen] = useState(null);
   const [w, setW] = useState(null);
@@ -201,6 +202,7 @@ export function Cartas({ ctx }) {
   const list = all.filter((l) => (tab === 'pra' ? l.to === myId : l.from === myId));
   const save = async () => {
     if (!w.title.trim() || !w.text.trim()) return;
+    if (w.unlockAt === null) return toast('confere a data: dia, mês e ano, ou deixa vazio');
     const id = w.id || D.newKey();
     await D.patchCouple({ ['letters.' + id]: { title: w.title.trim(), text: w.text.trim(), unlockAt: w.unlockAt || '', from: myId, to: pId, at: w.at || Date.now() } });
     setW(null); setTab('eu');
@@ -225,7 +227,7 @@ export function Cartas({ ctx }) {
                 </span>
               </span>
             </button>
-            <div class="exp" style={{ maxHeight: isOpen ? 2000 : 0, opacity: isOpen ? 1 : 0 }}>
+            <Exp open={isOpen}>
               {locked ? (
                 <p style={{ margin: '10px 8px 4px', fontSize: 13, fontWeight: 600, lineHeight: 1.45 }}>Essa carta ainda está lacrada. Ela abre sozinha em {fmtLong(l.unlockAt)}.</p>
               ) : (
@@ -240,7 +242,7 @@ export function Cartas({ ctx }) {
                   <button class="link" style={{ color: '#B3123F' }} onClick={() => D.patchCouple({ ['letters.' + l.id]: D.delField() })}>apagar</button>
                 </div>
               )}
-            </div>
+            </Exp>
           </div>
         );
       })}
@@ -251,7 +253,7 @@ export function Cartas({ ctx }) {
           <div class="chips">{LETTER_IDEAS.map((t) => <button key={t} class="chip" onClick={() => setW({ ...w, title: t })}>{t}</button>)}</div>
           <label class="field">a carta<textarea class="input" rows={7} value={w.text} onInput={(e) => setW({ ...w, text: e.target.value })} placeholder="escreve com carinho…" /></label>
           <label class="field">só abre a partir de (opcional)
-            <input class="input" type="date" min={today} value={w.unlockAt} onInput={(e) => setW({ ...w, unlockAt: e.target.value })} />
+            <DateField value={w.unlockAt} onPick={(unlockAt) => setW((o) => ({ ...o, unlockAt }))} />
             <span class="hint">deixa vazio pra {pNick} poder abrir quando precisar</span>
           </label>
           <button class="btn" onClick={save} disabled={!w.title.trim() || !w.text.trim()}>guardar carta</button>

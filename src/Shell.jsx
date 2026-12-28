@@ -1,10 +1,9 @@
 // src/Shell.jsx
 // casca do app: cabeçalho, menu de baixo, navegação e telas
 import { useState, useEffect, useRef } from 'preact/hooks';
-import { App as CapApp } from '@capacitor/app';
 import { Svg, Pix } from './ui.jsx';
 import { IC } from './assets.js';
-import { isNative } from './native.js';
+import { useBack, leaveApp } from './native.js';
 import { firstName } from './util.js';
 import { Home, Interagir, Mais } from './screens/Home.jsx';
 import { Conquistas, Juntos, Cartas, Vales } from './screens/Story.jsx';
@@ -32,16 +31,7 @@ export default function Main({ me, partner, couple, love, photos, toast, update,
   const back = () => setStack((st) => (st.length > 1 ? st.slice(0, -1) : st));
 
   // botão voltar do Android
-  const stackRef = useRef(stack);
-  stackRef.current = stack;
-  useEffect(() => {
-    if (!isNative) return;
-    const h = CapApp.addListener('backButton', () => {
-      if (document.querySelector('.sheet-bg')) { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); return; }
-      if (stackRef.current.length > 1) back(); else CapApp.minimizeApp();
-    });
-    return () => { h.then((x) => x.remove()); };
-  }, []);
+  useBack(() => (stack.length > 1 ? back() : leaveApp()));
 
   const pName = firstName(partner && partner.name) || 'seu amor';
   const myName = firstName(me.name);
@@ -105,7 +95,7 @@ export default function Main({ me, partner, couple, love, photos, toast, update,
                 </button>
               )}
             </div>
-            <h1 class="h" style={{ margin: '18px 0 4px', fontSize: 30, fontWeight: 600, lineHeight: 1.1, paddingRight: 86, overflowWrap: 'anywhere' }}>{titles[screen]}</h1>
+            <h1 class="h" style={{ margin: '18px 0 4px', fontSize: 'min(30px, 8vw)', fontWeight: 600, lineHeight: 1.1, paddingRight: 80, overflowWrap: 'anywhere' }}>{titles[screen]}</h1>
             {subs[screen] && <p style={{ margin: 0, fontSize: 14, fontWeight: 600, paddingRight: 70 }}>{subs[screen]}</p>}
             <Cloud />
           </header>

@@ -1,8 +1,8 @@
 // src/ui.jsx
 // pecinhas visuais reaproveitadas em todas as telas
-import { useEffect } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { IC } from './assets.js';
-import { maskDate } from './util.js';
+import { maskDate, parseDateBR, dateBR } from './util.js';
 
 export const Pix = ({ src, w = 24, alt = '' }) => <img class="pix" src={src} width={w} alt={alt} aria-hidden={alt ? undefined : 'true'} />;
 
@@ -57,8 +57,10 @@ export function Sky() {
 }
 
 export function Sheet({ title, onClose, children }) {
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
   useEffect(() => {
-    const k = (e) => e.key === 'Escape' && onClose();
+    const k = (e) => e.key === 'Escape' && closeRef.current();
     window.addEventListener('keydown', k);
     return () => window.removeEventListener('keydown', k);
   }, []);
@@ -80,6 +82,14 @@ export const DateInput = ({ value, onValue, ...rest }) => (
   <input class="input" type="text" inputMode="numeric" autocomplete="off" placeholder="dd/mm/aaaa" maxLength={10} {...rest}
     value={value} onInput={(e) => { const v = maskDate(e.target.value); e.target.value = v; onValue(v); }} />
 );
+
+// igual ao DateInput, mas conversa em AAAA-MM-DD: '' = vazio, null = data que não existe
+export function DateField({ value, onPick, ...rest }) {
+  const [t, setT] = useState(dateBR(value));
+  return <DateInput {...rest} value={t} onValue={(v) => { setT(v); onPick(v ? parseDateBR(v) : ''); }} />;
+}
+
+export const Exp = ({ open, children }) => <div class={'exp' + (open ? ' open' : '')} style={{ position: 'relative' }}>{children}</div>;
 
 export const Switch = ({ on, onClick, label }) => (
   <button class={'switch' + (on ? ' on' : '')} role="switch" aria-checked={on ? 'true' : 'false'} aria-label={label} onClick={onClick}><span /></button>

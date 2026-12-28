@@ -1,12 +1,30 @@
 // src/native.js
 // recursos do celular (com alternativa quando roda no navegador)
+import { useEffect, useRef } from 'preact/hooks';
 import { Capacitor } from '@capacitor/core';
+import { App as CapApp } from '@capacitor/app';
 import { Share } from '@capacitor/share';
 import { Clipboard } from '@capacitor/clipboard';
 import { Haptics } from '@capacitor/haptics';
 import { LocalNotifications } from '@capacitor/local-notifications';
 
 export const isNative = Capacitor.isNativePlatform();
+
+// botão voltar do Android: fecha a janelinha aberta ou faz o que a tela pedir (null = outra tela cuida)
+export function useBack(fn) {
+  const ref = useRef(fn);
+  ref.current = fn;
+  const on = !!fn;
+  useEffect(() => {
+    if (!isNative || !on) return;
+    const h = CapApp.addListener('backButton', () => {
+      if (document.querySelector('.sheet-bg')) window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      else if (ref.current) ref.current();
+    });
+    return () => { h.then((x) => x.remove()); };
+  }, [on]);
+}
+export const leaveApp = () => { if (isNative) CapApp.minimizeApp(); };
 
 export async function share(text) {
   try {
@@ -59,6 +77,14 @@ export function nid(s) {
 export async function notifyNow(title, body, key) {
   if (!(await canNotify())) return;
   try { await LocalNotifications.schedule({ notifications: [{ id: nid(key || title + body + Date.now()), title, body, smallIcon: 'ic_stat_heart' }] }); } catch (e) {}
+}
+// saiu da conta: os avisos agendados dela não podem continuar tocando
+export async function clearScheduled() {
+  if (!isNative) return;
+  try {
+    const pend = await LocalNotifications.getPending();
+    if (pend.notifications.length) await LocalNotifications.cancel({ notifications: pend.notifications.map((n) => ({ id: n.id })) });
+  } catch (e) {}
 }
 // agenda uma lista completa (tira as antigas do mesmo grupo antes)
 export async function replaceScheduled(group, list) {

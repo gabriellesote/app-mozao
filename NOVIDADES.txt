@@ -1,1 +1,1 @@
-cadastro em passos, data digitada, senha com confirmação, fonte mais fácil de ler e conexão mais rápida
+textos compridos não são mais cortados, tudo funciona melhor sem internet, datas digitadas em todas as telas e vários consertos

@@ -7,7 +7,7 @@ import Main from './Shell.jsx';
 import * as D from './data.js';
 import { applyPalette } from './theme.js';
 import { appReady, checkUpdate, applyUpdate } from './updater.js';
-import { isNative, notifyNow, replaceScheduled, heartbeat, askNotifPermission } from './native.js';
+import { isNative, notifyNow, replaceScheduled, heartbeat, askNotifPermission, clearScheduled } from './native.js';
 import { APP_VERSION } from './version.js';
 import { firstName, dkey } from './util.js';
 import { SLOTS } from './screens/Config.jsx';
@@ -29,9 +29,10 @@ export default function App() {
   const toast = (m) => { setToastMsg(m); clearTimeout(toastT.current); toastT.current = setTimeout(() => setToastMsg(''), 3200); };
 
   // atualização pelo ar
+  const later = useRef(''); // versão que a pessoa deixou pra depois: não insiste até abrir o app de novo
   const checkNow = async (manual) => {
     const u = await checkUpdate();
-    if (u) { setUpd(u); setUpdOpen(true); } else if (manual) toast('você já está na versão mais nova');
+    if (u) { setUpd(u); if (manual || later.current !== u.version) setUpdOpen(true); } else if (manual) toast('você já está na versão mais nova');
   };
   useEffect(() => {
     appReady();
@@ -42,7 +43,8 @@ export default function App() {
     return () => document.removeEventListener('visibilitychange', onVis);
   }, []);
 
-  useEffect(() => D.onAuth((u) => { setAuthUser(u); if (!u) { setMe(null); setCouple(undefined); setPartner(null); } }), []);
+  const logged = useRef(false);
+  useEffect(() => D.onAuth((u) => { setAuthUser(u); if (u) logged.current = true; else { if (logged.current) clearScheduled(); logged.current = false; setMe(null); setCouple(undefined); setPartner(null); } }), []);
   useEffect(() => {
     if (!authUser) return;
     setMe(undefined);
@@ -179,7 +181,7 @@ export default function App() {
       <div class="screen scroll" style={{ zIndex: 1, display: 'flex', flexDirection: 'column' }}>{body}</div>
       {toastMsg && <div class="toast" role="status">{toastMsg}</div>}
       {upd && updOpen && (
-        <Sheet title="versão nova do Ganka" onClose={() => updProg < 0 && setUpdOpen(false)}>
+        <Sheet title="versão nova do Ganka" onClose={() => { if (updProg < 0) { later.current = upd.version; setUpdOpen(false); } }}>
           <span style={{ fontSize: 14, fontWeight: 600, lineHeight: 1.45 }}>
             {upd.needsApk ? 'essa versão (' + upd.version + ') muda uma parte do app que só dá pra trocar instalando o APK novo. Os seus dados continuam todos lá.'
               : 'tem a versão ' + upd.version + ' prontinha. Atualiza em poucos segundos, sem reinstalar, e nada se perde.'}
@@ -193,7 +195,7 @@ export default function App() {
           ) : (
             <>
               <button class="btn" onClick={startUpdate}>{upd.needsApk ? 'baixar o APK novo' : 'atualizar agora'}</button>
-              <button class="link" onClick={() => setUpdOpen(false)}>depois</button>
+              <button class="link" onClick={() => { later.current = upd.version; setUpdOpen(false); }}>depois</button>
               {updErr && <span class="hint" style={{ textAlign: 'center', opacity: 0.7, userSelect: 'text' }}>detalhe do erro: {updErr}</span>}
             </>
           )}

@@ -18,6 +18,8 @@ export function Roleta({ ctx }) {
   const tm = useRef();
   useEffect(() => () => clearTimeout(tm.current), []);
   const cols = ['var(--accent)', 'var(--alt)', 'var(--strong)', 'var(--soft)'];
+  // com muitos lugares as bolinhas encolhem e vão pra borda, senão uma cobre a outra
+  const far = n > 14 ? 100 : 82, dot = Math.max(12, Math.min(28, Math.floor((2 * Math.PI * far) / Math.max(n, 1)) - 2));
   const colOf = (i) => (n % 4 === 1 && i === n - 1 && n > 1 ? cols[1] : cols[i % 4]);
   const stops = places.map((p, i) => colOf(i) + ' ' + i * seg + 'deg ' + (i + 1) * seg + 'deg').join(',');
 
@@ -48,7 +50,7 @@ export function Roleta({ ctx }) {
             transition: 'transform 3.4s cubic-bezier(.17,.67,.16,1)', transform: 'rotate(' + rot + 'deg)', background: n ? 'conic-gradient(' + stops + ')' : 'var(--soft)' }}>
             {places.map((p, i) => {
               const c = i * seg + seg / 2;
-              return <span key={p.id} style={{ position: 'absolute', left: '50%', top: '50%', width: 28, height: 28, margin: '-14px 0 0 -14px', borderRadius: '50%', background: '#fff', fontSize: 13, fontWeight: 600, display: 'flex', alignItems: 'center', justifyContent: 'center', transform: 'rotate(' + c + 'deg) translateY(-82px) rotate(' + -c + 'deg)' }}>{i + 1}</span>;
+              return <span key={p.id} style={{ position: 'absolute', left: '50%', top: '50%', width: dot, height: dot, margin: -dot / 2 + 'px 0 0 ' + -dot / 2 + 'px', borderRadius: '50%', background: '#fff', fontSize: Math.min(13, dot * 0.6), fontWeight: 600, display: 'flex', alignItems: 'center', justifyContent: 'center', transform: 'rotate(' + c + 'deg) translateY(' + -far + 'px) rotate(' + -c + 'deg)' }}>{i + 1}</span>;
             })}
             <span style={{ position: 'absolute', left: '50%', top: '50%', width: 46, height: 46, margin: '-23px 0 0 -23px', borderRadius: '50%', background: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 2px 6px rgba(0,0,0,.12)' }}><Svg n="heart" w={24} color="var(--strong)" /></span>
           </div>

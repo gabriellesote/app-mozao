@@ -8,11 +8,15 @@ import { countStats, dkey, fmtTime } from '../util.js';
 import { questionFor } from '../seed.js';
 import { heartbeat } from '../native.js';
 
-const Digits = ({ n }) => (
-  <span style={{ display: 'flex', gap: 5 }}>
-    {String(n).padStart(2, '0').split('').map((d, i) => <span key={i} class="flip h">{d}</span>)}
-  </span>
-);
+// com 3 dígitos ou mais as plaquinhas encolhem pra caber no cartão
+const Digits = ({ n }) => {
+  const s = String(n).padStart(2, '0'), small = s.length > 2 ? { width: 22, height: 36, fontSize: 21 } : undefined;
+  return (
+    <span style={{ display: 'flex', gap: small ? 3 : 5 }}>
+      {s.split('').map((d, i) => <span key={i} class="flip h" style={small}>{d}</span>)}
+    </span>
+  );
+};
 
 export function Home({ ctx }) {
   const { couple, myId, pId, pNick, nav, love } = ctx;
@@ -32,7 +36,7 @@ export function Home({ ctx }) {
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0,1fr))', gap: 10, width: '100%' }}>
           {[[cin, IC.thought, pNick + ' pensou em ti hoje'], [cout, IC.heartsSoft, 'você pensou em ' + pNick]].map(([c, ic, label], i) => (
             <div key={i} class="soft" style={{ padding: 12, display: 'flex', flexDirection: 'column', gap: 4, position: 'relative' }}>
-              <span style={{ position: 'absolute', right: 10, top: 8 }}><Pix src={ic} w={23} /></span>
+              {c.day < 1000 && <span style={{ position: 'absolute', right: 8, top: 8 }}><Pix src={ic} w={c.day > 99 ? 18 : 23} /></span>}
               <Digits n={c.day} />
               <span style={{ fontSize: 12.5, fontWeight: 600, lineHeight: 1.25 }}>{label}</span>
               <span style={{ fontSize: 11, fontWeight: 500 }}>{c.week} na semana · {c.month} no mês</span>
@@ -82,7 +86,11 @@ export function Interagir({ ctx }) {
   const send = async () => {
     if (busy) return;
     setBusy(true);
-    try { await D.sendLove(text); setText(''); setSent((s) => s + 1); }
+    try {
+      const r = await D.sendLove(text);
+      setText('');
+      if (r === D.PENDING) toast('sem internet agora. Vai sozinho quando a conexão voltar'); else setSent((s) => s + 1);
+    }
     catch (e) { toast('não consegui mandar agora. Confere a internet'); }
     setBusy(false);
   };

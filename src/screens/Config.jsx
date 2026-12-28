@@ -81,14 +81,13 @@ export function Config({ ctx }) {
         {SLOTS.map((s) => {
           const n = notif[s.id] || {};
           return (
-            <div key={s.id} style={{ display: 'flex', alignItems: 'center', gap: 10, minHeight: 66, borderTop: '1px solid rgba(74,44,58,.08)' }}>
+            <div key={s.id} style={{ display: 'flex', alignItems: 'center', gap: 10, minHeight: 66, padding: '8px 0', borderTop: '1px solid rgba(74,44,58,.08)' }}>
               <span class="tile" style={{ width: 40, height: 40, borderRadius: 14 }}><Pix src={s.icon} w={23} /></span>
               <span style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 1, minWidth: 0 }}>
-                <span style={{ fontSize: 15, fontWeight: 600 }}>{s.name}</span>
+                <span style={{ fontSize: 'min(15px, 4vw)', fontWeight: 600 }}>{s.name}</span>
                 <span style={{ fontSize: 11.5, fontWeight: 600 }}>{s.desc}</span>
               </span>
-              <input type="time" aria-label={'Horário de ' + s.name} value={n.time || '08:00'} onChange={(e) => e.target.value && setNotif(s.id, { time: e.target.value })}
-                style={{ height: 36, width: 84, padding: '0 6px', borderRadius: 12, border: '2px solid var(--alt)', background: 'var(--bg)', fontSize: 13, fontWeight: 600 }} />
+              <input type="time" class="time" aria-label={'Horário de ' + s.name} value={n.time || '08:00'} onChange={(e) => e.target.value && setNotif(s.id, { time: e.target.value })} />
               <Switch on={!!n.on} label={s.name} onClick={() => setNotif(s.id, { on: !n.on })} />
             </div>
           );

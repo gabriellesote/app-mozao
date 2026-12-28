@@ -37,6 +37,7 @@ export function errMsg(e) {
   const c = (e && e.code) || '';
   const map = {
     'auth/invalid-email': 'esse e-mail não parece certo',
+    'auth/missing-email': 'coloca o seu e-mail',
     'auth/missing-password': 'falta a senha',
     'auth/weak-password': 'a senha precisa ter pelo menos 8 caracteres',
     'auth/email-already-in-use': 'já existe uma conta com esse e-mail. Tenta entrar',
@@ -57,6 +58,11 @@ async function rulesGuard(p) {
     throw e;
   }
 }
+
+// Sem internet, o Firestore guarda a gravação no celular e manda sozinho quando a conexão volta,
+// mas a promessa dele só termina nessa hora. As telas esperam no máximo 2,5 s e seguem em frente.
+export const PENDING = 'pendente';
+const soon = (p) => Promise.race([p, new Promise((r) => setTimeout(() => r(PENDING), 2500))]);
 
 // ---------- conta ----------
 export const onAuth = (cb) => (configured ? onAuthStateChanged(auth, cb) : (cb(null), () => {}));
@@ -81,7 +87,7 @@ export const resetPassword = (email) => sendPasswordResetEmail(auth, email.trim(
 export function watchUser(id, cb) {
   return onSnapshot(doc(db, 'users', id), (s) => cb(s.exists() ? { id, ...s.data() } : null), () => cb(null));
 }
-export const updateMe = (patch) => updateDoc(doc(db, 'users', currentUid()), patch);
+export const updateMe = (patch) => soon(updateDoc(doc(db, 'users', currentUid()), patch));
 
 // ---------- pareamento ----------
 const ALPH = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
@@ -179,28 +185,28 @@ export function reconnect() {
   return reconnecting;
 }
 // patch com caminhos tipo "places.abc": {...}
-export const patchCouple = (patch) => updateDoc(cdoc(), patch);
+export const patchCouple = (patch) => soon(updateDoc(cdoc(), patch));
 export const delField = deleteField;
 export const inc = increment;
 export const newKey = newId;
 
 export async function sendLove(text) {
   const me = currentUid(), today = dkey();
-  await Promise.all([
+  return soon(Promise.all([
     addDoc(collection(db, 'couples', CID, 'love'), { from: me, text: (text || '').trim().slice(0, 140), at: Date.now(), day: today }),
     updateDoc(cdoc(), { ['counts.' + me + '.' + today]: increment(1), lastLove: { from: me, text: (text || '').trim().slice(0, 140), at: Date.now() } })
-  ]);
+  ]));
 }
 export function watchLove(cb) {
   const q = query(collection(db, 'couples', CID, 'love'), orderBy('at', 'desc'), limit(40));
   return onSnapshot(q, (s) => cb(s.docs.map((d) => ({ id: d.id, ...d.data() }))), () => cb([]));
 }
-export const poke = () => updateDoc(cdoc(), { poke: { from: currentUid(), at: Date.now() } });
+export const poke = () => soon(updateDoc(cdoc(), { poke: { from: currentUid(), at: Date.now() } }));
 
 // fotos ficam como imagem comprimida dentro de documentos (cabe no plano grátis)
 export function watchPhotos(cb) {
   const q = query(collection(db, 'couples', CID, 'photos'), orderBy('at', 'desc'), limit(60));
   return onSnapshot(q, (s) => cb(s.docs.map((d) => ({ id: d.id, ...d.data() }))), () => cb([]));
 }
-export const addPhoto = (p) => addDoc(collection(db, 'couples', CID, 'photos'), { ...p, by: currentUid(), at: Date.now() });
-export const delPhoto = (id) => deleteDoc(doc(db, 'couples', CID, 'photos', id));
+export const addPhoto = (p) => soon(addDoc(collection(db, 'couples', CID, 'photos'), { ...p, by: currentUid(), at: Date.now() }));
+export const delPhoto = (id) => soon(deleteDoc(doc(db, 'couples', CID, 'photos', id)));
