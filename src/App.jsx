@@ -23,6 +23,7 @@ export default function App() {
   const [upd, setUpd] = useState(null);
   const [updOpen, setUpdOpen] = useState(false);
   const [updProg, setUpdProg] = useState(-1);
+  const [updErr, setUpdErr] = useState('');
   const [celebrated, setCelebrated] = useState(false);
   const toastT = useRef();
   const toast = (m) => { setToastMsg(m); clearTimeout(toastT.current); toastT.current = setTimeout(() => setToastMsg(''), 3200); };
@@ -122,9 +123,9 @@ export default function App() {
     if (!upd) return;
     // link externo: o Capacitor abre no navegador do celular
     if (upd.needsApk) { window.location.href = upd.apkUrl || 'https://github.com/gabriellesote/app-mozao/releases/latest'; return; }
-    setUpdProg(0);
+    setUpdProg(0); setUpdErr('');
     try { await applyUpdate(upd, setUpdProg); }
-    catch (e) { setUpdProg(-1); toast('não consegui baixar a atualização agora. Tenta de novo mais tarde'); }
+    catch (e) { setUpdProg(-1); setUpdErr(String((e && e.message) || e).slice(0, 200)); toast('não consegui baixar a atualização agora. Tenta de novo mais tarde'); }
   };
 
   // ------- qual tela -------
@@ -163,6 +164,7 @@ export default function App() {
             <>
               <button class="btn" onClick={startUpdate}>{upd.needsApk ? 'baixar o APK novo' : 'atualizar agora'}</button>
               <button class="link" onClick={() => setUpdOpen(false)}>depois</button>
+              {updErr && <span class="hint" style={{ textAlign: 'center', opacity: 0.7, userSelect: 'text' }}>detalhe do erro: {updErr}</span>}
             </>
           )}
         </Sheet>

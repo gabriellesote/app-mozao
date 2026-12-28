@@ -31,7 +31,7 @@ export async function checkUpdate() {
     const m = typeof r.data === 'string' ? JSON.parse(r.data) : r.data;
     const cur = await runningVersion();
     if (!m || !m.version || !semverGt(m.version, cur)) return null;
-    return { version: m.version, notes: m.notes || '', url: m.bundle, needsApk: (m.native || 1) > NATIVE_VERSION, apkUrl: m.apk };
+    return { version: m.version, notes: m.notes || '', url: m.bundle, checksum: m.checksum || '', needsApk: (m.native || 1) > NATIVE_VERSION || !m.checksum, apkUrl: m.apk };
   } catch (e) { return null; }
 }
 
@@ -39,7 +39,8 @@ export async function applyUpdate(u, onProgress) {
   let h;
   if (onProgress) h = await CapacitorUpdater.addListener('download', (e) => onProgress(e.percent || 0));
   try {
-    const b = await CapacitorUpdater.download({ url: u.url, version: u.version });
+    // o plugin só aceita o pacote com o SHA-256 do zip (vem no update.json)
+    const b = await CapacitorUpdater.download({ url: u.url, version: u.version, checksum: u.checksum });
     await CapacitorUpdater.set({ id: b.id }); // recarrega o app já na versão nova
   } finally { if (h) h.remove(); }
 }

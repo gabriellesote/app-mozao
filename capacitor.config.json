@@ -2,10 +2,26 @@
   "appId": "com.gabriellesote.ganka",
   "appName": "Ganka",
   "webDir": "dist",
-  "android": { "adjustMarginsForEdgeToEdge": "force" },
+  "android": {
+    "adjustMarginsForEdgeToEdge": "force"
+  },
   "plugins": {
-    "CapacitorUpdater": { "autoUpdate": false, "appReadyTimeout": 15000, "resetWhenUpdate": true, "autoDeleteFailed": true, "autoDeletePrevious": true },
-    "LocalNotifications": { "smallIcon": "ic_stat_heart", "iconColor": "#9E3A63" },
-    "CapacitorHttp": { "enabled": false }
+    "CapacitorUpdater": {
+      "autoUpdate": false,
+      "appReadyTimeout": 15000,
+      "resetWhenUpdate": true,
+      "autoDeleteFailed": true,
+      "autoDeletePrevious": true,
+      "statsUrl": "",
+      "channelUrl": "",
+      "updateUrl": ""
+    },
+    "LocalNotifications": {
+      "smallIcon": "ic_stat_heart",
+      "iconColor": "#9E3A63"
+    },
+    "CapacitorHttp": {
+      "enabled": false
+    }
   }
 }

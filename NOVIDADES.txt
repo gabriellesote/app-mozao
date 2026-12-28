@@ -1,1 +1,1 @@
-servidor ligado: agora vocês já podem criar as contas e se conectar pelo código
+conserta a atualização automática: daqui pra frente o app se atualiza sozinho
