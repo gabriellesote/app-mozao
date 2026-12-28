@@ -1,0 +1,50 @@
+// firestore.rules
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function couple(cid) { return get(/databases/$(database)/documents/couples/$(cid)).data; }
+    function isMember(cid) { return signedIn() && request.auth.uid in couple(cid).members; }
+
+    // perfil: cada um escreve o seu; o par também pode ler
+    match /users/{uid} {
+      allow create, update: if signedIn() && request.auth.uid == uid;
+      allow read: if signedIn() && (request.auth.uid == uid
+        || (resource.data.coupleId != null && request.auth.uid in couple(resource.data.coupleId).members));
+    }
+
+    // convites: só dá pra abrir sabendo o código exato
+    match /invites/{code} {
+      allow get: if signedIn();
+      allow create: if signedIn() && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.usedBy == null;
+      allow update: if signedIn() && resource.data.usedBy == null
+        && resource.data.createdBy != request.auth.uid
+        && resource.data.expiresAt > request.time
+        && request.resource.data.usedBy == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['usedBy', 'usedAt']);
+    }
+
+    match /couples/{cid} {
+      allow create: if signedIn() && request.resource.data.members == [request.auth.uid];
+      allow read: if signedIn() && request.auth.uid in resource.data.members;
+      // membros mexem em tudo, menos na lista de membros
+      allow update: if signedIn() && request.auth.uid in resource.data.members
+        && request.resource.data.members == resource.data.members;
+      // entrar com um convite válido deste cantinho
+      allow update: if signedIn()
+        && !(request.auth.uid in resource.data.members)
+        && resource.data.members.size() == 1
+        && request.resource.data.members == resource.data.members.concat([request.auth.uid])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members', 'joinCode', 'joinedAt'])
+        && get(/databases/$(database)/documents/invites/$(request.resource.data.joinCode)).data.coupleId == cid
+        && get(/databases/$(database)/documents/invites/$(request.resource.data.joinCode)).data.createdBy == resource.data.members[0]
+        && get(/databases/$(database)/documents/invites/$(request.resource.data.joinCode)).data.expiresAt > request.time;
+
+      match /{sub}/{doc} {
+        allow read, write: if isMember(cid);
+      }
+    }
+  }
+}

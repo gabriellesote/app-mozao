@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Ganka</string>
+    <string name="title_activity_main">Ganka</string>
+    <string name="package_name">com.gabriellesote.ganka</string>
+    <string name="custom_url_scheme">com.gabriellesote.ganka</string>
+</resources>

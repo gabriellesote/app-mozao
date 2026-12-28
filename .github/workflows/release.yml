@@ -1,0 +1,100 @@
+# .github/workflows/release.yml
+# A cada push na main com versão nova no package.json:
+#  1. gera o pacote web (o que o app baixa sozinho pra se atualizar)
+#  2. gera o APK assinado
+#  3. publica tudo numa Release vX.Y.Z junto com o update.json que o app consulta
+name: release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Versão
+        id: v
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          NATIVE=$(sed -n "s/.*NATIVE_VERSION = \([0-9]*\).*/\1/p" src/version.js)
+          IFS=. read MA MI PA <<< "$VERSION"
+          echo "version=$VERSION" >> $GITHUB_OUTPUT
+          echo "native=$NATIVE" >> $GITHUB_OUTPUT
+          echo "code=$((MA*10000 + MI*100 + PA))" >> $GITHUB_OUTPUT
+          if gh release view "v$VERSION" >/dev/null 2>&1; then echo "skip=true" >> $GITHUB_OUTPUT; echo "A v$VERSION já existe. Suba a versão no package.json pra publicar."; else echo "skip=false" >> $GITHUB_OUTPUT; fi
+
+      - uses: actions/setup-node@v4
+        if: steps.v.outputs.skip == 'false'
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        if: steps.v.outputs.skip == 'false'
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Pacote web
+        if: steps.v.outputs.skip == 'false'
+        run: |
+          npm ci
+          npm run build
+          mkdir -p release
+          (cd dist && zip -qr ../release/bundle-${{ steps.v.outputs.version }}.zip .)
+
+      - name: Chave de assinatura
+        if: steps.v.outputs.skip == 'false'
+        env:
+          KEYSTORE_B64: ${{ secrets.GANKA_KEYSTORE_B64 }}
+          KEYSTORE_PASS: ${{ secrets.GANKA_STORE_PASSWORD }}
+        run: |
+          # com os secrets configurados, todo APK sai com a mesma chave e instala por cima do anterior.
+          # sem eles, gera uma chave só pra este build (o app ainda se atualiza sozinho pelo ar).
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/ganka.jks"
+            echo "GANKA_STORE_PASSWORD=$KEYSTORE_PASS" >> $GITHUB_ENV
+          else
+            echo "::warning::Sem o secret GANKA_KEYSTORE_B64: usando uma chave temporária neste build."
+            P=$(openssl rand -hex 16)
+            keytool -genkeypair -keystore "$RUNNER_TEMP/ganka.jks" -alias ganka -keyalg RSA -keysize 2048 -validity 10000 -storepass "$P" -keypass "$P" -dname "CN=Ganka, C=BR"
+            echo "GANKA_STORE_PASSWORD=$P" >> $GITHUB_ENV
+          fi
+          echo "GANKA_KEYSTORE=$RUNNER_TEMP/ganka.jks" >> $GITHUB_ENV
+
+      - name: APK
+        if: steps.v.outputs.skip == 'false'
+        env:
+          VERSION_CODE: ${{ steps.v.outputs.code }}
+          VERSION_NAME: ${{ steps.v.outputs.version }}
+        run: |
+          npx cap sync android
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon --stacktrace
+          cp app/build/outputs/apk/release/app-release.apk ../release/ganka.apk
+
+      - name: Publicar a Release
+        if: steps.v.outputs.skip == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V=${{ steps.v.outputs.version }}
+          BASE=https://github.com/${{ github.repository }}/releases/download/v$V
+          NOTES=$(git log -1 --pretty=%B | head -c 600)
+          node -e "require('fs').writeFileSync('release/update.json', JSON.stringify({version: process.argv[1], native: Number(process.argv[2]), bundle: process.argv[3] + '/bundle-' + process.argv[1] + '.zip', apk: process.argv[3] + '/ganka.apk', notes: process.argv[4]}, null, 2))" "$V" "${{ steps.v.outputs.native }}" "$BASE" "$NOTES"
+          cat release/update.json
+          gh release create "v$V" release/* --title "Ganka $V" --notes "$NOTES"

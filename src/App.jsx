@@ -1,0 +1,190 @@
+// src/App.jsx
+// decide qual tela mostrar e mantém os dados do casal sincronizados
+import { useState, useEffect, useRef } from 'preact/hooks';
+import { Sky, Svg, Sheet } from './ui.jsx';
+import { Auth, Connect, Waiting, Celebrate } from './Entrada.jsx';
+import Main from './Main.jsx';
+import * as D from './data.js';
+import { applyPalette } from './theme.js';
+import { appReady, checkUpdate, applyUpdate } from './updater.js';
+import { isNative, notifyNow, replaceScheduled, heartbeat, askNotifPermission } from './native.js';
+import { APP_VERSION } from './version.js';
+import { firstName, dkey } from './util.js';
+import { SLOTS } from './screens/Config.jsx';
+
+export default function App() {
+  const [authUser, setAuthUser] = useState(undefined);
+  const [me, setMe] = useState(undefined);
+  const [couple, setCouple] = useState(undefined);
+  const [partner, setPartner] = useState(null);
+  const [love, setLove] = useState([]);
+  const [photos, setPhotos] = useState([]);
+  const [toastMsg, setToastMsg] = useState('');
+  const [upd, setUpd] = useState(null);
+  const [updOpen, setUpdOpen] = useState(false);
+  const [updProg, setUpdProg] = useState(-1);
+  const [celebrated, setCelebrated] = useState(false);
+  const toastT = useRef();
+  const toast = (m) => { setToastMsg(m); clearTimeout(toastT.current); toastT.current = setTimeout(() => setToastMsg(''), 3200); };
+
+  // atualização pelo ar
+  const checkNow = async (manual) => {
+    const u = await checkUpdate();
+    if (u) { setUpd(u); setUpdOpen(true); } else if (manual) toast('você já está na versão mais nova');
+  };
+  useEffect(() => {
+    appReady();
+    checkNow();
+    if (!isNative) return;
+    const onVis = () => { if (!document.hidden) checkNow(); };
+    document.addEventListener('visibilitychange', onVis);
+    return () => document.removeEventListener('visibilitychange', onVis);
+  }, []);
+
+  useEffect(() => D.onAuth((u) => { setAuthUser(u); if (!u) { setMe(null); setCouple(undefined); setPartner(null); } }), []);
+  useEffect(() => {
+    if (!authUser) return;
+    setMe(undefined);
+    return D.watchUser(authUser.uid, (u) => setMe(u));
+  }, [authUser && authUser.uid]);
+  useEffect(() => { applyPalette((me && me.palette) || 'rosa'); }, [me && me.palette]);
+
+  const cid = me && me.coupleId;
+  useEffect(() => {
+    if (!cid) { setCouple(null); return; }
+    setCouple(undefined);
+    D.setCouple(cid);
+    const u1 = D.watchCouple(cid, setCouple, () => setCouple(null));
+    const u2 = D.watchLove(setLove);
+    const u3 = D.watchPhotos(setPhotos);
+    return () => { u1(); u2(); u3(); };
+  }, [cid]);
+
+  const pId = couple && couple.members ? couple.members.find((m) => m !== (me && me.id)) : null;
+  useEffect(() => {
+    if (!pId) { setPartner(null); return; }
+    return D.watchUser(pId, setPartner);
+  }, [pId]);
+
+  // avisos: recados, cutucões, vales, cartas e lembretes que chegam do outro
+  const seen = useRef(null);
+  const pNick = me && partner ? ((me.nicks || [])[0] || firstName(partner.name)) : 'seu amor';
+  useEffect(() => {
+    if (!me || !couple || !pId) return;
+    const key = 'ganka-seen-' + me.id;
+    const prev = seen.current || JSON.parse(localStorage.getItem(key) || 'null') || { love: Date.now(), poke: Date.now(), vales: {}, letters: {}, rems: {} };
+    const next = { ...prev };
+    const alert = (title, body, k) => (document.hidden ? notifyNow(title, body, k) : toast(title + (body ? ': ' + body : '')));
+    const newLove = love.filter((l) => l.from === pId && l.at > prev.love);
+    if (newLove.length) { const l = newLove[0]; alert(pNick + ' pensou em ti', l.text || 'lembrou de você agora', 'love' + l.at); next.love = Math.max(...newLove.map((x) => x.at)); }
+    const pk = couple.poke;
+    if (pk && pk.from === pId && pk.at > prev.poke) { next.poke = pk.at; if (Date.now() - pk.at < 120000) { heartbeat(); alert('tum-tum', pNick + ' te deu um cutucão', 'poke' + pk.at); } }
+    Object.entries(couple.vales || {}).forEach(([id, v]) => {
+      if (v.from === me.id && v.redeemedAt && !prev.vales[id]) { next.vales = { ...next.vales, [id]: 1 }; if (Date.now() - v.redeemedAt < 86400000) alert(pNick + ' resgatou um vale', v.title, 'vale' + id); }
+      if (v.to === me.id && !prev.vales['n' + id]) { next.vales = { ...next.vales, ['n' + id]: 1 }; if (Date.now() - v.at < 86400000) alert('vale novo de ' + pNick, v.title, 'valen' + id); }
+    });
+    Object.entries(couple.letters || {}).forEach(([id, l]) => {
+      if (l.to === me.id && !prev.letters[id]) { next.letters = { ...next.letters, [id]: 1 }; if (Date.now() - l.at < 86400000) alert(pNick + ' te escreveu uma carta', l.title, 'letter' + id); }
+    });
+    Object.entries(couple.rems || {}).forEach(([id, r]) => {
+      if (r.to === me.id && r.from !== me.id && !prev.rems[id]) { next.rems = { ...next.rems, [id]: 1 }; if (Date.now() - (r.at || 0) < 86400000) alert('lembrete de ' + pNick, r.text, 'remn' + id); }
+    });
+    seen.current = next;
+    localStorage.setItem(key, JSON.stringify(next));
+  }, [love, couple, pId, me && me.id]);
+
+  // agenda notificações locais: lembretes pra mim e as do dia
+  useEffect(() => {
+    if (!isNative || !me || !couple || !pId) return;
+    const rems = Object.entries(couple.rems || {}).filter(([, r]) => r.to === me.id && !r.done).map(([id, r]) => {
+      const [y, m, d] = r.date.split('-').map(Number), [hh, mm] = (r.time || '09:00').split(':').map(Number);
+      return { key: id, title: 'lembrete' + (r.from === me.id ? '' : ' de ' + pNick), body: r.text, at: new Date(y, m - 1, d, hh, mm).getTime() };
+    });
+    replaceScheduled('rems', rems);
+  }, [couple && couple.rems, pId, pNick]);
+  useEffect(() => {
+    if (!isNative || !me || !pId) return;
+    const texts = {
+      manha: ['bom dia!', 'tem pergunta nova no Ganka hoje'], almoco: ['hora do almoço', pNick + ' quer saber se você já comeu'],
+      tarde: ['pausa da tarde', 'que tal mandar um “lembrei de você” pra ' + pNick + '?'], janta: ['resumo do dia', 'veja quantas vezes ' + pNick + ' lembrou de você hoje'],
+      madrugada: ['segredinho', pNick + ' é muito sortudo(a) de ter você']
+    };
+    const list = SLOTS.filter((s) => ((me.notif || {})[s.id] || {}).on).map((s) => {
+      const [hh, mm] = (((me.notif || {})[s.id] || {}).time || '08:00').split(':').map(Number);
+      return { key: s.id, title: texts[s.id][0], body: texts[s.id][1], repeats: true, hour: hh, minute: mm, silent: s.id === 'madrugada' };
+    });
+    askNotifPermission().then(() => replaceScheduled('daily', list));
+  }, [me && JSON.stringify(me.notif), pId, pNick]);
+
+  const startUpdate = async () => {
+    if (!upd) return;
+    if (upd.needsApk) { window.open(upd.apkUrl || 'https://github.com/' + 'gabriellesote/app-mozao/releases/latest', '_blank'); return; }
+    setUpdProg(0);
+    try { await applyUpdate(upd, setUpdProg); }
+    catch (e) { setUpdProg(-1); toast('não consegui baixar a atualização agora. Tenta de novo mais tarde'); }
+  };
+
+  // ------- qual tela -------
+  let body;
+  if (!D.configured) body = <NotConfigured />;
+  else if (authUser === undefined || (authUser && me === undefined)) body = <Loading />;
+  else if (!authUser) body = <Auth />;
+  else if (!me) body = <Loading text="preparando sua conta…" />;
+  else if (!me.coupleId) body = <Connect me={me} />;
+  else if (couple === undefined) body = <Loading />;
+  else if (!couple) body = <Connect me={me} />;
+  else if ((couple.members || []).length < 2) body = <Waiting me={me} couple={couple} />;
+  else if (!partner) body = <Loading />;
+  else if (!celebrated && !localStorage.getItem('ganka-welcomed-' + me.id)) body = <Celebrate me={me} partner={partner} onDone={() => { localStorage.setItem('ganka-welcomed-' + me.id, '1'); setCelebrated(true); }} />;
+  else body = <Main me={me} partner={partner} couple={couple} love={love} photos={photos} toast={toast}
+    update={upd ? { version: upd.version, open: () => setUpdOpen(true) } : null} checkNow={() => checkNow(true)} />;
+
+  return (
+    <>
+      <Sky />
+      <div class="screen scroll" style={{ zIndex: 1, display: 'flex', flexDirection: 'column' }}>{body}</div>
+      {toastMsg && <div class="toast" role="status">{toastMsg}</div>}
+      {upd && updOpen && (
+        <Sheet title="versão nova do Ganka" onClose={() => updProg < 0 && setUpdOpen(false)}>
+          <span style={{ fontSize: 14, fontWeight: 600, lineHeight: 1.45 }}>
+            {upd.needsApk ? 'essa versão (' + upd.version + ') muda uma parte do app que só dá pra trocar instalando o APK novo. Os seus dados continuam todos lá.'
+              : 'tem a versão ' + upd.version + ' prontinha. Atualiza em poucos segundos, sem reinstalar, e nada se perde.'}
+          </span>
+          {upd.notes && <span class="card-flat" style={{ padding: 12, fontSize: 13, fontWeight: 500, lineHeight: 1.45, whiteSpace: 'pre-wrap' }}>{upd.notes}</span>}
+          {updProg >= 0 ? (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              <span style={{ fontSize: 13, fontWeight: 600 }}>baixando… {updProg}%</span>
+              <div style={{ height: 10, borderRadius: 99, background: 'var(--soft)', overflow: 'hidden' }}><div style={{ height: '100%', width: updProg + '%', background: 'var(--strong)', transition: 'width .3s' }} /></div>
+            </div>
+          ) : (
+            <>
+              <button class="btn" onClick={startUpdate}>{upd.needsApk ? 'baixar o APK novo' : 'atualizar agora'}</button>
+              <button class="link" onClick={() => setUpdOpen(false)}>depois</button>
+            </>
+          )}
+        </Sheet>
+      )}
+    </>
+  );
+}
+
+function Loading({ text }) {
+  return (
+    <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 14, minHeight: '100vh' }}>
+      <span class="beat"><Svg n="heart" w={56} color="var(--strong)" /></span>
+      <span style={{ fontSize: 14, fontWeight: 600 }}>{text || 'abrindo o cantinho…'}</span>
+    </div>
+  );
+}
+
+function NotConfigured() {
+  return (
+    <div class="wrap" style={{ flex: 1, minHeight: '100vh', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 16, padding: '0 28px', textAlign: 'center' }}>
+      <span class="float"><Svg n="heart" w={80} color="var(--deep)" /></span>
+      <h1 class="h" style={{ margin: 0, fontSize: 30 }}>Ganka</h1>
+      <p style={{ margin: 0, fontSize: 15, fontWeight: 600, lineHeight: 1.5 }}>o app está instalado certinho! Falta só ligar o servidor que guarda os dados de vocês dois.</p>
+      <p style={{ margin: 0, fontSize: 13, fontWeight: 500, lineHeight: 1.5 }}>quando ele estiver pronto, o app se atualiza sozinho: é só abrir de novo e tocar em “atualizar”.</p>
+      <span style={{ fontSize: 12, fontWeight: 600 }}>versão {APP_VERSION}</span>
+    </div>
+  );
+}

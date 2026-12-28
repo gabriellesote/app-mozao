@@ -1,0 +1,187 @@
+// src/data.js
+// Tudo que fala com o servidor (Firebase Auth + Firestore) fica aqui.
+import { initializeApp } from 'firebase/app';
+import {
+  initializeAuth, indexedDBLocalPersistence, browserLocalPersistence, connectAuthEmulator,
+  createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, sendPasswordResetEmail,
+  onAuthStateChanged, updateProfile
+} from 'firebase/auth';
+import {
+  initializeFirestore, persistentLocalCache, persistentMultipleTabManager, memoryLocalCache, connectFirestoreEmulator,
+  doc, collection, getDoc, setDoc, updateDoc, addDoc, deleteDoc, onSnapshot, runTransaction, writeBatch,
+  serverTimestamp, Timestamp, increment, deleteField, query, orderBy, limit
+} from 'firebase/firestore';
+import cfg from './firebase-config.js';
+import { SEED_ACH, SEED_BUCKET, SEED_EVENTS } from './seed.js';
+import { uid as newId, dkey } from './util.js';
+
+const EMU = (import.meta.env && import.meta.env.VITE_EMU) || globalThis.__GANKA_EMU; // ex.: "127.0.0.1" pra testar com os emuladores
+export const configured = !!(EMU || (cfg && cfg.apiKey && cfg.projectId));
+
+let app, auth, db;
+if (configured) {
+  app = initializeApp(EMU ? { apiKey: 'demo-key', projectId: 'demo-mozao', authDomain: 'demo-mozao.firebaseapp.com' } : cfg);
+  auth = initializeAuth(app, { persistence: typeof indexedDB !== 'undefined' ? [indexedDBLocalPersistence, browserLocalPersistence] : [] });
+  let cache;
+  try { cache = EMU ? memoryLocalCache() : persistentLocalCache({ tabManager: persistentMultipleTabManager() }); }
+  catch (e) { cache = memoryLocalCache(); }
+  db = initializeFirestore(app, { localCache: cache, experimentalAutoDetectLongPolling: true });
+  if (EMU) {
+    connectAuthEmulator(auth, 'http://' + EMU + ':9099', { disableWarnings: true });
+    connectFirestoreEmulator(db, EMU, 8080);
+  }
+}
+
+// ---------- erros em português ----------
+export function errMsg(e) {
+  const c = (e && e.code) || '';
+  const map = {
+    'auth/invalid-email': 'esse e-mail não parece certo',
+    'auth/missing-password': 'falta a senha',
+    'auth/weak-password': 'a senha precisa ter pelo menos 8 caracteres',
+    'auth/email-already-in-use': 'já existe uma conta com esse e-mail. Tenta entrar',
+    'auth/invalid-credential': 'e-mail ou senha não batem',
+    'auth/wrong-password': 'e-mail ou senha não batem',
+    'auth/user-not-found': 'não achei conta com esse e-mail',
+    'auth/too-many-requests': 'muitas tentativas. Espera um pouquinho e tenta de novo',
+    'auth/network-request-failed': 'sem internet agora. Tenta de novo quando conectar',
+    'permission-denied': 'esse código não vale mais. Pede um novo pro seu amor'
+  };
+  return map[c] || (e && e.friendly) || 'deu algo errado. Tenta de novo';
+}
+function fail(msg) { const e = new Error(msg); e.friendly = msg; return e; }
+
+// ---------- conta ----------
+export const onAuth = (cb) => (configured ? onAuthStateChanged(auth, cb) : (cb(null), () => {}));
+export const currentUid = () => auth && auth.currentUser && auth.currentUser.uid;
+
+export async function signUp({ name, email, password, birthday, cycles, pronoun, photo }) {
+  if (!name.trim()) throw fail('qual é o seu nome?');
+  if ((password || '').length < 8) throw fail('a senha precisa ter pelo menos 8 caracteres');
+  const cred = await createUserWithEmailAndPassword(auth, email.trim(), password);
+  await updateProfile(cred.user, { displayName: name.trim() });
+  await setDoc(doc(db, 'users', cred.user.uid), {
+    name: name.trim(), email: email.trim(), birthday: birthday || '', cycles: !!cycles, pronoun: pronoun || 'ela',
+    photo: photo || '', nicks: [], palette: 'rosa', coupleId: null, createdAt: serverTimestamp(),
+    notif: { manha: { on: true, time: '08:00' }, almoco: { on: true, time: '12:30' }, tarde: { on: true, time: '16:00' }, janta: { on: true, time: '20:00' }, madrugada: { on: false, time: '03:00' } }
+  });
+  return cred.user;
+}
+export const logIn = (email, password) => signInWithEmailAndPassword(auth, email.trim(), password);
+export const logOut = () => signOut(auth);
+export const resetPassword = (email) => sendPasswordResetEmail(auth, email.trim());
+
+export function watchUser(id, cb) {
+  return onSnapshot(doc(db, 'users', id), (s) => cb(s.exists() ? { id, ...s.data() } : null), () => cb(null));
+}
+export const updateMe = (patch) => updateDoc(doc(db, 'users', currentUid()), patch);
+
+// ---------- pareamento ----------
+const ALPH = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+function genCode() {
+  let s = '';
+  const a = new Uint32Array(6);
+  crypto.getRandomValues(a);
+  for (let i = 0; i < 6; i++) s += ALPH[a[i] % ALPH.length];
+  return s;
+}
+export const normCode = (s) => (s || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
+export const showCode = (c) => (c ? c.slice(0, 3) + '·' + c.slice(3) : '');
+
+function seedCouple(me) {
+  const ach = {}, bucket = {}, events = {};
+  SEED_ACH.forEach((a, i) => { ach['a' + i] = { ...a, order: i, by: me }; });
+  SEED_BUCKET.forEach((t, i) => { bucket['b' + i] = { title: t, done: false, order: i, by: me }; });
+  SEED_EVENTS.forEach((e, i) => { events['e' + i] = { ...e, by: me }; });
+  return { ach, bucket, events, places: {}, letters: {}, vales: {}, rems: {}, answers: {}, logs: {}, meds: {}, occ: {}, counts: {}, poke: null };
+}
+
+// cria o cantinho e um convite que vale 24 horas
+export async function createCouple(myName) {
+  const me = currentUid();
+  const cref = doc(collection(db, 'couples'));
+  const code = genCode();
+  const b = writeBatch(db);
+  b.set(cref, { members: [me], createdBy: me, createdAt: serverTimestamp(), inviteCode: code, ...seedCouple(me) });
+  b.set(doc(db, 'invites', code), {
+    coupleId: cref.id, createdBy: me, creatorName: myName || '', createdAt: serverTimestamp(),
+    expiresAt: Timestamp.fromMillis(Date.now() + 24 * 3600 * 1000), usedBy: null
+  });
+  b.update(doc(db, 'users', me), { coupleId: cref.id });
+  await b.commit();
+  return { coupleId: cref.id, code };
+}
+
+// gera um código novo pro mesmo cantinho (quando o anterior venceu)
+export async function newInvite(coupleId, myName) {
+  const me = currentUid();
+  const code = genCode();
+  const b = writeBatch(db);
+  b.set(doc(db, 'invites', code), {
+    coupleId, createdBy: me, creatorName: myName || '', createdAt: serverTimestamp(),
+    expiresAt: Timestamp.fromMillis(Date.now() + 24 * 3600 * 1000), usedBy: null
+  });
+  b.update(doc(db, 'couples', coupleId), { inviteCode: code });
+  await b.commit();
+  return code;
+}
+
+export async function peekInvite(code) {
+  const s = await getDoc(doc(db, 'invites', normCode(code)));
+  if (!s.exists()) return null;
+  const d = s.data();
+  return { ...d, valid: !d.usedBy && d.expiresAt.toMillis() > Date.now() && d.createdBy !== currentUid() };
+}
+
+export async function joinCouple(rawCode) {
+  const me = currentUid();
+  const code = normCode(rawCode);
+  if (code.length !== 6) throw fail('o código tem 6 letras e números');
+  await runTransaction(db, async (tx) => {
+    const iref = doc(db, 'invites', code);
+    const inv = await tx.get(iref);
+    if (!inv.exists()) throw fail('não achei esse código. Confere se digitou certinho');
+    const d = inv.data();
+    if (d.createdBy === me) throw fail('esse é o seu próprio código. Manda ele pro seu amor');
+    if (d.usedBy) throw fail('esse código já foi usado');
+    if (d.expiresAt.toMillis() < Date.now()) throw fail('esse código venceu. Pede um novo');
+    tx.update(doc(db, 'couples', d.coupleId), { members: [d.createdBy, me], joinCode: code, joinedAt: serverTimestamp() });
+    tx.update(iref, { usedBy: me, usedAt: serverTimestamp() });
+    tx.update(doc(db, 'users', me), { coupleId: d.coupleId });
+  });
+}
+
+// ---------- dados do casal ----------
+let CID = null;
+export const setCouple = (id) => { CID = id; };
+const cdoc = () => doc(db, 'couples', CID);
+
+export function watchCouple(id, cb, onErr) {
+  return onSnapshot(doc(db, 'couples', id), (s) => cb(s.exists() ? { id, ...s.data() } : null), onErr);
+}
+// patch com caminhos tipo "places.abc": {...}
+export const patchCouple = (patch) => updateDoc(cdoc(), patch);
+export const delField = deleteField;
+export const inc = increment;
+export const newKey = newId;
+
+export async function sendLove(text) {
+  const me = currentUid(), today = dkey();
+  await Promise.all([
+    addDoc(collection(db, 'couples', CID, 'love'), { from: me, text: (text || '').trim().slice(0, 140), at: Date.now(), day: today }),
+    updateDoc(cdoc(), { ['counts.' + me + '.' + today]: increment(1), lastLove: { from: me, text: (text || '').trim().slice(0, 140), at: Date.now() } })
+  ]);
+}
+export function watchLove(cb) {
+  const q = query(collection(db, 'couples', CID, 'love'), orderBy('at', 'desc'), limit(40));
+  return onSnapshot(q, (s) => cb(s.docs.map((d) => ({ id: d.id, ...d.data() }))), () => cb([]));
+}
+export const poke = () => updateDoc(cdoc(), { poke: { from: currentUid(), at: Date.now() } });
+
+// fotos ficam como imagem comprimida dentro de documentos (cabe no plano grátis)
+export function watchPhotos(cb) {
+  const q = query(collection(db, 'couples', CID, 'photos'), orderBy('at', 'desc'), limit(60));
+  return onSnapshot(q, (s) => cb(s.docs.map((d) => ({ id: d.id, ...d.data() }))), () => cb([]));
+}
+export const addPhoto = (p) => addDoc(collection(db, 'couples', CID, 'photos'), { ...p, by: currentUid(), at: Date.now() });
+export const delPhoto = (id) => deleteDoc(doc(db, 'couples', CID, 'photos', id));

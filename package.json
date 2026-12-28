@@ -1,0 +1,32 @@
+{
+  "name": "app-mozao",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "bundle": "node scripts/bundle.mjs"
+  },
+  "dependencies": {
+    "@capacitor/android": "7.6.11",
+    "@capacitor/app": "7.1.2",
+    "@capacitor/clipboard": "7.0.4",
+    "@capacitor/core": "7.6.11",
+    "@capacitor/haptics": "7.0.5",
+    "@capacitor/local-notifications": "7.0.7",
+    "@capacitor/share": "7.0.4",
+    "@capacitor/status-bar": "7.0.6",
+    "@capgo/capacitor-updater": "7.54.14",
+    "@fontsource/caveat": "5.3.1",
+    "@fontsource/pixelify-sans": "5.3.1",
+    "firebase": "11.10.0",
+    "preact": "10.29.8"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "7.6.11",
+    "@preact/preset-vite": "2.10.2",
+    "vite": "6.4.6"
+  }
+}
