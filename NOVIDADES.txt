@@ -1,1 +1,1 @@
-conserta a atualização automática: daqui pra frente o app se atualiza sozinho
+teste da atualização automática: se você está lendo isso, ela funcionou
