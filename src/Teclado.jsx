@@ -1,6 +1,6 @@
 // src/Teclado.jsx
 // Teclado do Ganka, nas cores do tema. O Android não deixa um app pintar o teclado do celular,
-// então os campos de texto abrem este aqui. E-mail e senha continuam no do celular (preenchimento automático).
+// então os campos de texto abrem este aqui. Só a tela de entrar usa o do celular (preenchimento automático da senha salva).
 //
 // Enquanto ele está aberto o campo fica "só leitura" pro Android. Sem isso o teclado do celular continua
 // ligado no campo, escondido, e reescreve ou engole letras por conta própria. O cursor é desenhado aqui.
@@ -16,8 +16,9 @@ const touch = () => isNative || matchMedia('(pointer: coarse)').matches;
 export const keyboardOn = () => touch() && localStorage.getItem(PREF) !== 'off';
 export const setKeyboardOn = (v) => localStorage.setItem(PREF, v ? 'on' : 'off');
 
-// data-celular: campo que sempre usa o teclado do celular (senha à mostra)
-const ours = (el) => !!el && (!el.readOnly || el.dataset.ganka) && !el.disabled && !('celular' in el.dataset) && (el.tagName === 'TEXTAREA' || (el.tagName === 'INPUT' && /^(text|search)$/.test(el.type)));
+// data-celular: campo que sempre usa o teclado do celular (tela de entrar)
+// data-tk: "email" ou "senha", que trocam emojis e acentos por @ e símbolos
+const ours = (el) => !!el && (!el.readOnly || el.dataset.ganka) && !el.disabled && !('celular' in el.dataset) && (el.tagName === 'TEXTAREA' || (el.tagName === 'INPUT' && /^(text|search|password)$/.test(el.type)));
 const take = (el) => { el.dataset.ganka = '1'; el.readOnly = true; };
 const release = (el) => { if (el.dataset.ganka) { delete el.dataset.ganka; el.readOnly = false; } };
 
@@ -25,6 +26,8 @@ const ACC = { a: 'áãâà', e: 'éê', i: 'í', o: 'óõô', u: 'úü', c: 'ç'
 const plain = (c) => c.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 const EMO = ['❤️', '🥰', '😘', '😍', '🥺', '😂', '🤭', '😊', '😴', '😭', '🙈', '🔥', '✨', '🎉', '🌸', '🌙', '☀️', '🐱', '🐶', '🧸', '🍕', '🍫', '☕', '🎁', '💌', '💋', '🫶', '🤗', '👀', '🙏', '👍', '💪'];
 const ABC = ['qwertyuiop', 'asdfghjklç', 'zxcvbnm'];
+const SIMB = ['1234567890', '@#&*()-+/=', '_$%\'":!?'];
+const DOM = ['@gmail.com', '@hotmail.com', '@outlook.com'];
 const NUM = ['1234567890', '@#&*()-+/=', '"\':;!?%'];
 
 // apaga um "caractere de verdade" (emoji conta como um só)
@@ -106,7 +109,7 @@ export default function Teclado() {
 
   if (!el) return null;
 
-  const mode = el.getAttribute('inputmode'), numeric = mode === 'numeric' || mode === 'decimal';
+  const mode = el.getAttribute('inputmode'), numeric = mode === 'numeric' || mode === 'decimal', tipo = el.dataset.tk;
   const before = () => el.value.slice(0, el.selectionStart);
   const edit = (txt, s, e) => { el.setRangeText(txt, s, e, 'end'); el.dispatchEvent(new InputEvent('input', { bubbles: true })); showCaret(el); setShift(sentence(el)); redraw((x) => x + 1); };
   const put = (txt, back = 0) => {
@@ -144,7 +147,7 @@ export default function Teclado() {
   };
   // letra que acabou de sair: oferece os acentos dela
   const last = before().slice(-1), base = last && plain(last).toLowerCase();
-  const acc = ACC[base] ? [base, ...ACC[base]].map((c) => (last === last.toLowerCase() ? c : c.toUpperCase())).filter((c) => c !== last) : null;
+  const acc = !tipo && ACC[base] ? [base, ...ACC[base]].map((c) => (last === last.toLowerCase() ? c : c.toUpperCase())).filter((c) => c !== last) : null;
 
   // cada tecla tem um nome em data-k: "=x" escreve x, "~x" troca a última letra por x
   act.current = (k) => {
@@ -190,7 +193,8 @@ export default function Teclado() {
       <div class="teclado" ref={box} role="group" aria-label="Teclado do Ganka" onMouseDown={keep} onPointerDown={down} onPointerUp={lift} onPointerCancel={lift} onClick={click} onContextMenu={keep}>
         <div class="tk-top">
           <div class="tk-sug">
-            {numeric ? null : (acc || EMO.slice(0, 6)).map((c) => <button key={c} type="button" tabIndex={-1} class="tk-s" data-k={(acc ? '~' : '=') + c}>{c}</button>)}
+            {tipo === 'email' && !el.value.includes('@') && DOM.map((d) => <button key={d} type="button" tabIndex={-1} class="tk-s tk-dom" data-k={'=' + d}>{d}</button>)}
+            {numeric || tipo ? null : (acc || EMO.slice(0, 6)).map((c) => <button key={c} type="button" tabIndex={-1} class="tk-s" data-k={(acc ? '~' : '=') + c}>{c}</button>)}
           </div>
           <button class="tk-t" aria-label="Usar o teclado do celular" type="button" tabIndex={-1} onClick={toPhone}><Px n="teclado" w={20} /></button>
           <button class="tk-t" aria-label="Esconder teclado" type="button" tabIndex={-1} onClick={() => el.blur()}><Svg n="check" w={18} /></button>
@@ -203,19 +207,19 @@ export default function Teclado() {
           </div>
         ) : page === 'emo' ? (
           <div class="tk-emo">{EMO.map((c) => <button key={c} type="button" tabIndex={-1} class="tk-s" data-k={'=' + c}>{c}</button>)}</div>
-        ) : (page === 'abc' ? ABC : NUM).map((row, i) => (
+        ) : (page === 'abc' ? ABC : tipo ? SIMB : NUM).map((row, i) => (
           <div class="tk-row" key={page + i}>
             {i === 2 && (page === 'abc' ? B({ k: 'upper', cls: 'alt w' + (caps ? ' on caps' : shift ? ' on' : ''), label: caps ? 'Maiúsculas travadas' : 'Maiúscula', on: shift || caps, children: 'Aa' }) : B({ k: 'paste', cls: 'alt w sml', children: 'colar' }))}
-            {row.split('').map(key)}
+            {(tipo ? row.replace('ç', '') : row).split('').map(key)}
             {i === 2 && back}
           </div>
         ))}
         {!numeric && (
           <div class="tk-row">
             {B({ k: '123', cls: 'alt w', children: page === 'abc' ? '123' : 'abc' })}
-            {B({ k: 'emo', cls: 'alt' + (page === 'emo' ? ' on' : ''), label: 'Emojis', children: <Svg n="heart" w={16} /> })}
-            {key(',')}
-            {B({ k: '= ', cls: 'space', label: 'Espaço', children: 'Ganka' })}
+            {tipo ? key('@') : B({ k: 'emo', cls: 'alt' + (page === 'emo' ? ' on' : ''), label: 'Emojis', children: <Svg n="heart" w={16} /> })}
+            {tipo !== 'email' && key(',')}
+            {tipo === 'email' ? B({ k: '=.com', cls: 'space', children: '.com' }) : B({ k: '= ', cls: 'space', label: 'Espaço', children: 'Ganka' })}
             {key('.')}
             {page === 'emo' && B({ k: 'del', cls: 'alt', label: 'Apagar', children: <Svg n="back" w={12} /> })}
             {B({ k: 'enter', cls: 'go w', label: el.tagName === 'TEXTAREA' ? 'Nova linha' : 'Pronto', children: el.tagName === 'TEXTAREA' ? '↵' : 'ok' })}

@@ -76,7 +76,8 @@ export function caretAt(el) {
   Object.assign(sheet.style, { position: 'fixed', left: '-9999px', top: '0', visibility: 'hidden', pointerEvents: 'none', width: (area ? el.clientWidth : el.offsetWidth) + 'px', boxSizing: 'border-box', whiteSpace: area ? 'pre-wrap' : 'pre' });
   const mark = document.createElement('span');
   mark.textContent = '\u200b';
-  sheet.replaceChildren(el.value.slice(0, at), mark, el.value.slice(at));
+  const v = el.type === 'password' ? '•'.repeat(el.value.length) : el.value; // senha escondida: mede as bolinhas
+  sheet.replaceChildren(v.slice(0, at), mark, v.slice(at));
   return { x: mark.offsetLeft, y: mark.offsetTop, h: mark.offsetHeight, area, bx: parseFloat(cs.borderLeftWidth), by: parseFloat(cs.borderTopWidth), pl: parseFloat(cs.paddingLeft), pr: parseFloat(cs.paddingRight) };
 }
 // letra nova (ou cursor) que caiu fora da parte visível do campo: rola o campo até ela

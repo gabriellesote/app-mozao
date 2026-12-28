@@ -67,10 +67,13 @@ export default function App() {
     if (!cid) { setCouple(null); return; }
     setCouple(undefined);
     D.setCouple(cid);
-    const u1 = D.watchCouple(cid, setCouple, () => setCouple(null));
+    // se o servidor recusar (cantinho acabou de nascer, conexão ruim), tenta de novo antes de desistir
+    let u1, t, tries = 0;
+    const watch = () => { u1 = D.watchCouple(cid, (c) => { tries = 0; setCouple(c); }, () => { if (++tries > 4) setCouple(null); else t = setTimeout(watch, 700 * tries); }); };
+    watch();
     const u2 = D.watchLove(setLove);
     const u3 = D.watchPhotos(setPhotos);
-    return () => { u1(); u2(); u3(); };
+    return () => { clearTimeout(t); u1(); u2(); u3(); };
   }, [cid]);
 
   // voltou pro app depois de um tempo fora: refaz a conexão com o servidor

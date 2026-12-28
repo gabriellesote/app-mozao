@@ -47,6 +47,8 @@ export function errMsg(e) {
     'auth/user-not-found': 'não achei conta com esse e-mail',
     'auth/too-many-requests': 'muitas tentativas. Espera um pouquinho e tenta de novo',
     'auth/network-request-failed': 'sem internet agora. Tenta de novo quando conectar',
+    'unavailable': 'sem internet agora. Tenta de novo quando conectar',
+    'deadline-exceeded': 'a internet está lenta. Tenta de novo',
     'permission-denied': 'esse código não vale mais. Pede um novo pro seu amor'
   };
   return map[c] || (e && e.friendly) || 'deu algo errado. Tenta de novo';
@@ -95,6 +97,7 @@ export function watchUser(id, cb) {
 export const updateMe = (patch) => soon(updateDoc(doc(db, 'users', currentUid()), patch));
 
 // ---------- pareamento ----------
+const inTime = (p) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(fail('a internet está lenta. Tenta de novo')), 20000))]);
 const ALPH = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 function genCode() {
   let s = '';
@@ -114,19 +117,21 @@ function seedCouple(me) {
   return { ach, bucket, events, places: {}, letters: {}, vales: {}, rems: {}, answers: {}, logs: {}, meds: {}, occ: {}, counts: {}, poke: null };
 }
 
-// cria o cantinho e um convite que vale 24 horas
+// cria o cantinho e um convite que vale 24 horas.
+// Transação, e não gravação em lote: o lote aparece neste celular antes de chegar no servidor, o app já ia
+// escutar um cantinho que ainda não existia, era recusado e voltava pro começo sem dizer nada.
 export async function createCouple(myName) {
   const me = currentUid();
   const cref = doc(collection(db, 'couples'));
   const code = genCode();
-  const b = writeBatch(db);
-  b.set(cref, { members: [me], createdBy: me, createdAt: serverTimestamp(), inviteCode: code, ...seedCouple(me) });
-  b.set(doc(db, 'invites', code), {
-    coupleId: cref.id, createdBy: me, creatorName: myName || '', createdAt: serverTimestamp(),
-    expiresAt: Timestamp.fromMillis(Date.now() + 24 * 3600 * 1000), usedBy: null
-  });
-  b.update(doc(db, 'users', me), { coupleId: cref.id });
-  await rulesGuard(b.commit());
+  await rulesGuard(inTime(runTransaction(db, async (tx) => {
+    tx.set(cref, { members: [me], createdBy: me, createdAt: serverTimestamp(), inviteCode: code, ...seedCouple(me) });
+    tx.set(doc(db, 'invites', code), {
+      coupleId: cref.id, createdBy: me, creatorName: myName || '', createdAt: serverTimestamp(),
+      expiresAt: Timestamp.fromMillis(Date.now() + 24 * 3600 * 1000), usedBy: null
+    });
+    tx.update(doc(db, 'users', me), { coupleId: cref.id });
+  })));
   return { coupleId: cref.id, code };
 }
 

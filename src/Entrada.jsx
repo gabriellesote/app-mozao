@@ -31,7 +31,7 @@ const Title = ({ children }) => <h1 class="h" style={{ margin: 0, fontSize: 30, 
 const Lead = ({ children }) => <p style={{ margin: '-4px 0 4px', fontSize: 14, fontWeight: 600, lineHeight: 1.45 }}>{children}</p>;
 const HeartBig = ({ color = 'var(--deep)', w = 92 }) => <Svg n="heart" w={w} color={color} />;
 
-// senha com o olhinho pra conferir o que digitou. data-celular: mesmo à mostra, usa o teclado do celular
+// senha com o olhinho pra conferir o que digitou. Na tela de entrar vai com data-celular (Teclado.jsx)
 function Senha(props) {
   const [show, setShow] = useState(false), ref = useRef();
   const flip = () => {
@@ -41,7 +41,7 @@ function Senha(props) {
   };
   return (
     <span style={{ position: 'relative', display: 'block' }}>
-      <input class="input" ref={ref} data-celular="" type={show ? 'text' : 'password'} autocapitalize="none" autocorrect="off" spellcheck={false} style={{ paddingRight: 54 }} {...props} />
+      <input class="input" ref={ref} data-tk="senha" type={show ? 'text' : 'password'} autocapitalize="none" autocorrect="off" spellcheck={false} style={{ paddingRight: 54 }} {...props} />
       <button type="button" class="olho" aria-label={show ? 'Esconder senha' : 'Mostrar senha'} aria-pressed={show ? 'true' : 'false'} onMouseDown={(e) => e.preventDefault()} onClick={(e) => { e.preventDefault(); flip(); }}><Px n={show ? 'olhofechado' : 'olho'} w={24} /></button>
     </span>
   );
@@ -88,8 +88,8 @@ export function Auth() {
         onSubmit={(e) => { e.preventDefault(); run(() => D.logIn(f.email, f.password)); }}>
         <Title>que bom te ver de novo</Title>
         <Lead>entra pra ver o que te espera hoje</Lead>
-        <label class="field">e-mail<input class="input" type="email" autocomplete="email" value={f.email} onInput={set('email')} placeholder="seu@email.com" required /></label>
-        <label class="field">senha<Senha autocomplete="current-password" value={f.password} onInput={set('password')} placeholder="••••••••" required /></label>
+        <label class="field">e-mail<input class="input" type="email" data-celular="" autocomplete="email" value={f.email} onInput={set('email')} placeholder="seu@email.com" required /></label>
+        <label class="field">senha<Senha data-celular="" autocomplete="current-password" value={f.password} onInput={set('password')} placeholder="••••••••" required /></label>
         <button type="button" class="link" style={{ alignSelf: 'flex-end' }} onClick={() => go('reset')}>esqueci a senha</button>
         {err && <div class="err" role="alert">{err}</div>}
         <button class="btn" disabled={busy}>{busy ? 'entrando…' : 'entrar'}</button>
@@ -104,7 +104,7 @@ export function Auth() {
         onSubmit={(e) => { e.preventDefault(); run(async () => { await D.resetPassword(f.email); setInfo('pronto! Olha seu e-mail (e o spam) pra criar uma senha nova.'); }); }}>
         <Title>esqueceu a senha?</Title>
         <Lead>a gente manda um link pro seu e-mail pra você criar outra</Lead>
-        <label class="field">e-mail<input class="input" type="email" value={f.email} onInput={set('email')} placeholder="seu@email.com" required /></label>
+        <label class="field">e-mail<input class="input" type="text" inputmode="email" data-tk="email" autocapitalize="none" autocorrect="off" spellcheck={false} value={f.email} onInput={set('email')} placeholder="seu@email.com" required /></label>
         {err && <div class="err" role="alert">{err}</div>}
         {info && <div class="ok" role="status">{info}</div>}
         <button class="btn" disabled={busy}>mandar link</button>
@@ -180,7 +180,7 @@ function SignUp({ onExit }) {
           <>
             <Title>qual é o seu e-mail?</Title>
             <Lead>é com ele que você entra no app</Lead>
-            <label class="field">e-mail<input class="input" type="email" value={f.email} onInput={set('email')} placeholder="seu@email.com" autocomplete="email" autocapitalize="none" /></label>
+            <label class="field">e-mail<input class="input" type="text" inputmode="email" data-tk="email" autocapitalize="none" autocorrect="off" spellcheck={false} value={f.email} onInput={set('email')} placeholder="seu@email.com" autocomplete="email" /></label>
           </>
         )}
         {step === 'senha' && (
