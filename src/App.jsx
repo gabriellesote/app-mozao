@@ -2,6 +2,7 @@
 // decide qual tela mostrar e mantém os dados do casal sincronizados
 import { useState, useEffect, useRef } from 'preact/hooks';
 import { Sky, Svg, Sheet } from './ui.jsx';
+import Teclado from './Teclado.jsx';
 import { Auth, Connect, Waiting, Celebrate } from './Entrada.jsx';
 import Main from './Shell.jsx';
 import * as D from './data.js';
@@ -179,6 +180,7 @@ export default function App() {
     <>
       <Sky />
       <div class="screen scroll" style={{ zIndex: 1, display: 'flex', flexDirection: 'column' }}>{body}</div>
+      <Teclado />
       {toastMsg && <div class="toast" role="status">{toastMsg}</div>}
       {upd && updOpen && (
         <Sheet title="versão nova do Ganka" onClose={() => { if (updProg < 0) { later.current = upd.version; setUpdOpen(false); } }}>

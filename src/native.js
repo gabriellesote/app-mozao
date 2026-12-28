@@ -18,7 +18,8 @@ export function useBack(fn) {
   useEffect(() => {
     if (!isNative || !on) return;
     const h = CapApp.addListener('backButton', () => {
-      if (document.querySelector('.sheet-bg')) window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      if (document.querySelector('.teclado')) document.activeElement.blur();
+      else if (document.querySelector('.sheet-bg')) window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
       else if (ref.current) ref.current();
     });
     return () => { h.then((x) => x.remove()); };

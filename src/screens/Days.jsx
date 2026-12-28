@@ -6,10 +6,26 @@ import { IC } from '../assets.js';
 import * as D from '../data.js';
 import { MONTHS, MON3, WEEK, pad, dkey, parseKey, addDays, fmtShort } from '../util.js';
 import { questionFor } from '../seed.js';
+import { Px, iconOf } from '../regicons.jsx';
 
 // dia escolhido, compartilhado entre calendário e registro
 let SEL = null; // { k: dia, on: quando escolheu }: virou o dia, volta pra hoje
 const getSel = () => (SEL && SEL.on === dkey() ? SEL.k : dkey());
+let CAT = 'humor'; // parte do registro que abre primeiro
+export const openLog = (k, cat) => { SEL = { k, on: dkey() }; CAT = cat; };
+
+// partes do registro: [id, desenho, nome]
+const cats = (me) => [['humor', 'feliz', 'humor'], ['corpo', 'costas', 'corpo'], ...(me.cycles ? [['ciclo', 'gota1', 'ciclo']] : []), ['nos', 'semprot', 'nós dois'], ['remedios', null, 'remédios']];
+const CatIcon = ({ n, w }) => (n ? <Px n={n} w={w} /> : <span style={{ width: w, height: w, display: 'flex', alignItems: 'center', justifyContent: 'center', flex: 'none' }}><Pix src={IC.pill} w={Math.round(w * 0.9)} /></span>);
+// o que já foi marcado em cada parte
+function filled(day, myId) {
+  const L = (day || {})[myId] || {}, len = (a) => (a || []).length > 0;
+  return { humor: len(L.humor), corpo: len(L.sint), ciclo: !!L.fluxo || len(L.sec), nos: len(((day || {}).casal || {}).sexo) || !!L.libido,
+    remedios: len(L.occ) || Object.values(L.meds || {}).some(Boolean) };
+}
+// opções que não combinam com nenhuma outra
+const ALONE = ['não fizemos', 'tudo bem', 'sem secreção'];
+const bleeds = (logs, k, ids) => ids.some((id) => { const x = ((logs[k] || {})[id] || {}).fluxo; return x && x !== 'escape'; });
 
 const REG = {
   humorF: ['calma', 'feliz', 'energética', 'alegre', 'mudanças de humor', 'irritada', 'triste', 'ansiosa', 'desanimada', 'sensível', 'pouca energia', 'apática', 'confusa', 'muito autocrítica'],
@@ -57,17 +73,15 @@ export function Calendario({ ctx }) {
   const events = dayInfo(ctx, sel);
   const people = [[me, myId, 'você'], [partner, pId, pNick]];
   const summarize = (who) => {
-    const L = (logs[sel] || {})[who] || {}, out = [];
-    if ((L.humor || []).length) out.push(['humor', L.humor.join(', ')]);
-    if ((L.sint || []).length) out.push(['sintomas', L.sint.join(', ')]);
-    if (L.libido) out.push(['libido', L.libido.replace('libido ', '')]);
-    if (L.fluxo) out.push(['menstruação', 'fluxo ' + L.fluxo + ((L.sec || []).length ? ' · ' + L.sec.join(', ') : '')]);
-    const meds = (couple.meds || {})[who] || {};
+    const L = (logs[sel] || {})[who] || {}, meds = (couple.meds || {})[who] || {};
     const took = Object.keys(L.meds || {}).filter((k) => L.meds[k] && meds[k]).map((k) => meds[k].name).concat(L.occ || []);
-    if (took.length) out.push(['remédios', took.join(', ')]);
-    if ((L.sexo || []).length) out.push(['intimidade', L.sexo.join(', ')]);
-    return out;
+    return [...(L.humor || []), ...(L.sint || []), ...(L.libido ? [L.libido] : []), ...(L.fluxo ? ['fluxo ' + L.fluxo] : []), ...(L.sec || []), ...(L.sexo || [])]
+      .map((t) => [iconOf(t.replace(/^fluxo /, '')), t]).concat(took.length ? [[null, took.join(', ')]] : []);
   };
+  const ids = [myId, pId].filter(Boolean), done = filled(logs[sel], myId);
+  let cycleDay = 0;
+  if (bleeds(logs, sel, ids)) for (let k = sel; bleeds(logs, k, ids) && cycleDay < 15; k = addDays(k, -1)) cycleDay++;
+  const open = (cat) => { openLog(sel, cat); nav('registro'); };
   const sums = [...people.map(([p, id, label]) => ({ p, who: label, lines: summarize(id) })), { casal: true, who: 'vocês dois', lines: summarize('casal') }].filter((x) => x.lines.length);
 
   const saveEv = async () => {
@@ -79,76 +93,79 @@ export function Calendario({ ctx }) {
 
   return (
     <>
-      <div class="card-flat" style={{ padding: '14px 12px 16px', display: 'flex', flexDirection: 'column', gap: 10 }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 2px' }}>
-          <button class="icon-btn" onClick={() => shift(-1)} aria-label="Mês anterior"><Svg n="back" w={18} /></button>
-          <span class="h" style={{ fontSize: 20, fontWeight: 600 }}>{MONTHS[m]} {y}</span>
-          <button class="icon-btn" onClick={() => shift(1)} aria-label="Próximo mês"><Svg n="next" w={18} /></button>
+      <div class="card-flat" style={{ padding: '10px 10px 14px', display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          <button class="icon-btn" onClick={() => shift(-1)} aria-label="Mês anterior"><Svg n="back" w={13} /></button>
+          <span style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+            <span class="h" style={{ fontSize: 21 }}>{MONTHS[m]} {y}</span>
+            {(y !== new Date().getFullYear() || m !== new Date().getMonth()) && <button class="link" style={{ minHeight: 26, padding: '0 10px' }} onClick={() => { setYm([new Date().getFullYear(), new Date().getMonth()]); setSel(today); }}>voltar pra hoje</button>}
+          </span>
+          <button class="icon-btn" onClick={() => shift(1)} aria-label="Próximo mês"><Svg n="next" w={13} /></button>
         </div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0,1fr))', textAlign: 'center', fontSize: 11, fontWeight: 600 }} aria-hidden="true">
+        <div class="cal" style={{ textAlign: 'center', fontSize: 13, color: 'var(--muted)' }} aria-hidden="true">
           {['D', 'S', 'T', 'Q', 'Q', 'S', 'S'].map((d, i) => <span key={i}>{d}</span>)}
         </div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0,1fr))', gap: '4px 3px' }}>
+        <div class="cal">
           {cells.map((k, i) => {
             if (!k) return <span key={'b' + i} />;
-            const info = dayInfo(ctx, k);
-            const L = logs[k] || {};
+            const info = dayInfo(ctx, k), L = logs[k] || {}, dd = parseKey(k).getDate();
             const star = info.some((e) => !e.cake && !e.bell), gold = info.some((e) => e.gold), bell = info.some((e) => e.bell), cake = info.some((e) => e.cake);
-            const menst = !!((L[myId] || {}).fluxo || (L[pId] || {}).fluxo);
+            const per = bleeds(logs, k, ids), spot = !per && ids.some((id) => (L[id] || {}).fluxo);
             const love = ((L.casal || {}).sexo || []).some((x) => x !== 'não fizemos');
-            const isSel = k === sel, isToday = k === today;
+            const marks = [
+              love && <Svg n="heart" w={12} color="#E0245E" />, star && <Svg n="star" w={12} color={gold ? '#D9A02E' : 'var(--strong)'} />, cake && <Svg n="cake" w={12} color="#B9713F" />,
+              bell && <Svg n="bell" w={12} color="#7552C9" />, (per || spot) && <Svg n="drop" w={10} color="#C21E4F" />
+            ].filter(Boolean).slice(0, 3);
+            const edge = (n) => !bleeds(logs, addDays(k, n), ids), col = i % 7;
             return (
-              <button key={k} onClick={() => setSel(k)} aria-label={parseKey(k).getDate() + ' de ' + MONTHS[m]} aria-pressed={isSel ? 'true' : 'false'}
-                style={{ height: 50, border: 'none', borderRadius: 14, padding: '5px 0 0', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 3, fontSize: 14, fontWeight: 600,
-                  ...(isSel ? { background: 'var(--strong)', color: '#fff' } : isToday ? { background: 'var(--soft)', color: 'var(--deep)', boxShadow: 'inset 0 0 0 2px var(--strong)' } : { background: 'transparent', color: 'var(--deep)' }) }}>
-                <span>{parseKey(k).getDate()}</span>
-                <span style={{ height: 13, display: 'flex', alignItems: 'center', gap: 2 }}>
-                  {star && <Svg n="star" w={11} color={gold ? '#E9B949' : isSel ? '#fff' : 'var(--accent)'} />}
-                  {bell && <Svg n="bell" w={11} color="#9E86E0" />}
-                  {cake && <Svg n="cake" w={12} color="#C99068" />}
-                  {menst && <Svg n="drop" w={10} color="#C21E4F" />}
-                  {love && <Svg n="heart" w={12} color="#E0245E" />}
-                </span>
+              <button key={k} onClick={() => setSel(k)} aria-label={dd + ' de ' + MONTHS[m] + (per ? ', menstruação' : '')} aria-pressed={k === sel ? 'true' : 'false'}
+                class={'day' + (per ? ' per' : '') + (per && (col === 0 || dd === 1 || edge(-1)) ? ' a' : '') + (per && (col === 6 || dd === nDays || edge(1)) ? ' z' : '') + (k === today ? ' today' : '') + (k === sel ? ' sel' : '')}>
+                <span class="n">{dd}</span><span class="m">{marks}</span>
               </button>
             );
           })}
         </div>
-        {(y !== new Date().getFullYear() || m !== new Date().getMonth()) && <button class="link" onClick={() => { setYm([new Date().getFullYear(), new Date().getMonth()]); setSel(today); }}>voltar pra hoje</button>}
+        <div class="legend" aria-hidden="true">
+          <span><i style={{ width: 18, height: 12, borderRadius: 4, background: '#FBD0DA' }} />menstruação</span>
+          <span><Svg n="heart" w={12} color="#E0245E" />intimidade</span><span><Svg n="star" w={12} color="var(--strong)" />data</span><span><Svg n="bell" w={12} color="#7552C9" />lembrete</span>
+        </div>
       </div>
 
-      <div class="soft" style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 10 }}>
-        <span class="h" style={{ fontSize: 18, fontWeight: 600 }}>{WEEK[sd.getDay()] + ', ' + sd.getDate() + ' de ' + MONTHS[sd.getMonth()]}</span>
-        {events.map((e, i) => (
-          <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 10, background: 'var(--card)', borderRadius: 10, padding: '10px 12px' }}>
-            <span style={{ width: 9, height: 9, flex: 'none', borderRadius: '50%', background: e.color }} />
-            <span style={{ display: 'flex', flexDirection: 'column', gap: 1, flex: 1 }}>
-              <span style={{ fontSize: 14, fontWeight: 600 }}>{e.t}</span>
-              <span style={{ fontSize: 11, fontWeight: 600 }}>{e.kind}</span>
-            </span>
+      <div class="card" style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <span style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+          <span class="h" style={{ fontSize: 19, lineHeight: 1.15 }}>{(sel === today ? 'hoje' : WEEK[sd.getDay()]) + ', ' + sd.getDate() + ' de ' + MONTHS[sd.getMonth()]}</span>
+          <span style={{ fontSize: 13 }}>{sel > today ? 'esse dia ainda não chegou, mas dá pra marcar uma data' : cycleDay ? cycleDay + 'º dia de menstruação' : 'toque pra registrar'}</span>
+        </span>
+        {sel <= today && (
+          <div class="quick">
+            {cats(me).map(([id, ic, l]) => (
+              <button key={id} class={'qk' + (done[id] ? ' on' : '')} aria-label={'Registrar ' + l} onClick={() => open(id)}>
+                <CatIcon n={ic} w={30} />{l}{done[id] && <span class="ok-dot"><Svg n="check" w={10} /></span>}
+              </button>
+            ))}
           </div>
-        ))}
+        )}
         {sums.map((s, i) => (
-          <div key={i} style={{ display: 'flex', gap: 12, alignItems: 'flex-start', background: 'var(--card)', borderRadius: 10, padding: 12 }}>
-            {s.casal ? <span style={{ width: 38, height: 38, borderRadius: '50%', background: 'var(--soft)', display: 'flex', alignItems: 'center', justifyContent: 'center', flex: 'none' }}><Pix src={IC.twoHearts} w={23} /></span> : <Avatar person={s.p} size={38} />}
-            <span style={{ display: 'flex', flexDirection: 'column', gap: 3, minWidth: 0 }}>
-              <span style={{ fontSize: 14, fontWeight: 700 }}>{s.who}</span>
-              {s.lines.map(([k, v]) => <span key={k} style={{ fontSize: 12.5, fontWeight: 500, lineHeight: 1.4 }}><strong style={{ fontWeight: 600 }}>{k}:</strong> {v}</span>)}
+          <div key={i} style={{ display: 'flex', gap: 10, alignItems: 'flex-start', borderTop: '1px solid rgba(74,44,58,.1)', paddingTop: 12 }}>
+            {s.casal ? <span style={{ width: 34, height: 34, borderRadius: '50%', background: 'var(--soft)', display: 'flex', alignItems: 'center', justifyContent: 'center', flex: 'none' }}><Pix src={IC.twoHearts} w={22} /></span> : <Avatar person={s.p} size={34} />}
+            <span style={{ display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0 }}>
+              <span style={{ fontSize: 15 }}>{s.who}</span>
+              <span style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>{s.lines.map(([ic, t]) => <span key={t} class="tagi"><CatIcon n={ic} w={20} />{t}</span>)}</span>
             </span>
           </div>
         ))}
-        {!events.length && !sums.length && <span style={{ fontSize: 13, fontWeight: 600 }}>nada marcado nesse dia ainda</span>}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0,1fr))', gap: 8 }}>
-          <button onClick={() => nav('registro')} disabled={sel > today} style={{ minHeight: 92, border: 'none', borderRadius: 10, background: 'var(--strong)', color: '#fff', padding: 12, display: 'flex', flexDirection: 'column', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8, textAlign: 'left', boxShadow: '0 12px 24px -12px rgba(74,44,58,.55)' }}>
-            <span style={{ width: 38, height: 38, borderRadius: 13, background: 'rgba(255,255,255,.18)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Pix src={IC.notepad} w={23} /></span>
-            <span style={{ display: 'flex', flexDirection: 'column', gap: 1 }}><span style={{ fontSize: 14, fontWeight: 700 }}>registrar o dia</span><span style={{ fontSize: 11, fontWeight: 500, color: 'rgba(255,255,255,.85)' }}>{sel > today ? 'esse dia ainda não chegou' : 'humor, corpo, remédios'}</span></span>
-          </button>
-          <button onClick={() => setEvOpen(!evOpen)} aria-expanded={evOpen ? 'true' : 'false'} style={{ minHeight: 92, borderRadius: 10, border: '2px solid var(--alt)', background: 'var(--card)', color: 'var(--deep)', padding: 12, display: 'flex', flexDirection: 'column', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8, textAlign: 'left' }}>
-            <span class="tile" style={{ width: 38, height: 38, borderRadius: 13 }}><Pix src={IC.star} w={23} /></span>
-            <span style={{ display: 'flex', flexDirection: 'column', gap: 1 }}><span style={{ fontSize: 14, fontWeight: 700 }}>{evOpen ? 'cancelar' : 'data importante'}</span><span style={{ fontSize: 11, fontWeight: 500 }}>{evOpen ? 'fechar o formulário' : 'pra lembrar pra sempre'}</span></span>
-          </button>
-        </div>
+      </div>
+
+      <div class="card-flat" style={{ padding: '2px 14px 12px', display: 'flex', flexDirection: 'column' }}>
+        {events.map((e, i) => (
+          <div key={i} class="row">
+            <span class="tile"><Pix src={e.cake ? IC.party : e.bell ? IC.bell : e.gold ? IC.trophy : IC.star} w={25} /></span>
+            <span class="tx"><b>{e.t}</b><span>{e.kind}</span></span>
+          </div>
+        ))}
+        <button class="btn-dash" style={{ marginTop: 12 }} onClick={() => setEvOpen(!evOpen)} aria-expanded={evOpen ? 'true' : 'false'}><Svg n={evOpen ? 'x' : 'plus'} w={14} />{evOpen ? 'cancelar' : 'data importante'}</button>
         <Exp open={evOpen}>
-          <div style={{ background: 'var(--card)', borderRadius: 10, padding: 14, display: 'flex', flexDirection: 'column', gap: 12, marginTop: 2 }}>
+          <div style={{ paddingTop: 14, display: 'flex', flexDirection: 'column', gap: 12, marginTop: 2 }}>
             <span style={{ fontSize: 12.5, fontWeight: 500, lineHeight: 1.4 }}>uma data que vocês querem lembrar pra sempre: aniversário de namoro, viagem, show, o dia do pedido…</span>
             <label class="field" style={{ fontSize: 12 }}>nome da data em {sd.getDate()} de {MONTHS[sd.getMonth()]}
               <input class="input" value={ev.t} onInput={(e) => setEv({ ...ev, t: e.target.value })} placeholder="ex: nossa primeira viagem" />
@@ -175,40 +192,43 @@ export function Calendario({ ctx }) {
 
 export function Registro({ ctx }) {
   const { couple, me, myId, back, pNick } = ctx;
+  const list = cats(me);
   const [sel, setSelS] = useState(getSel() > dkey() ? dkey() : getSel());
   const setSel = (k) => { SEL = { k, on: dkey() }; setSelS(k); };
-  const [tab, setTab] = useState('me');
+  const [cat, setCatS] = useState(list.some(([id]) => id === CAT) ? CAT : 'humor');
+  const setCat = (c) => { CAT = c; setCatS(c); };
   const [med, setMed] = useState('');
   const sd = parseKey(sel);
   const day = (couple.logs || {})[sel] || {};
-  const who = tab === 'us' ? 'casal' : myId;
-  const L = day[who] || {};
-  const setField = (field, val) => D.patchCouple({ ['logs.' + sel + '.' + who + '.' + field]: val });
+  const L = day[myId] || {}, done = filled(day, myId);
+  const setField = (field, val, who = myId) => D.patchCouple({ ['logs.' + sel + '.' + who + '.' + field]: val });
+  const sunday = addDays(sel, -sd.getDay()), today = dkey();
+  const goWeek = (n) => { const k = addDays(sel, n); setSel(k > today ? today : k); };
   const ela = me.pronoun !== 'ele';
 
-  const section = (title, hint, field, list, col, single) => (
-    <div key={field} class="card in" style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 12 }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}>
-        <span class="h" style={{ fontSize: 16, fontWeight: 700 }}>{title}</span>
-        <span style={{ fontSize: 11, fontWeight: 500 }}>{hint}</span>
-      </div>
-      <div class="chips">
-        {list.map((lab) => {
-          const on = single ? L[field] === lab : (L[field] || []).includes(lab);
-          return (
-            <button key={lab} class={'chip' + (on ? ' on' : '')} aria-pressed={on ? 'true' : 'false'} style={{ paddingLeft: 7 }}
-              onClick={() => {
-                if (single) setField(field, on ? '' : lab);
-                else { const c = (L[field] || []).filter((x) => x !== lab); if (!on) c.push(lab); setField(field, c); }
-              }}>
-              <span class="dot" style={{ marginLeft: 0, background: on ? col : col + '38' }}>{on && <Svg n="check" w={10} color="#fff" />}</span>
-              {lab}
+  // cartão com opções em desenho; quem = de quem é o registro
+  const section = (title, hint, field, opts, single, quem = myId) => {
+    const cur = (day[quem] || {})[field], has = (o) => (single ? cur === o : (cur || []).includes(o));
+    const pick = (o) => {
+      if (single) return setField(field, has(o) ? '' : o, quem);
+      if (has(o)) return setField(field, cur.filter((v) => v !== o), quem);
+      setField(field, ALONE.includes(o) ? [o] : [...(cur || []).filter((v) => !ALONE.includes(v)), o], quem);
+    };
+    return (
+      <div key={field} class="card in" style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}>
+          <span class="h" style={{ fontSize: 18 }}>{title}</span><span style={{ fontSize: 12.5, textAlign: 'right' }}>{hint}</span>
+        </div>
+        <div class="opts">
+          {opts.map((o) => (
+            <button key={o} class={'opt' + (has(o) ? ' on' : '')} aria-pressed={has(o) ? 'true' : 'false'} onClick={() => pick(o)}>
+              <Px n={iconOf(o)} w={33} />{o}{has(o) && <span class="ok-dot"><Svg n="check" w={10} /></span>}
             </button>
-          );
-        })}
+          ))}
+        </div>
       </div>
-    </div>
-  );
+    );
+  };
 
   const myMeds = Object.entries((couple.meds || {})[myId] || {});
   const occ = (couple.occ || {})[myId] || ['dipirona', 'ibuprofeno', 'antialérgico'];
@@ -221,25 +241,31 @@ export function Registro({ ctx }) {
 
   return (
     <>
-      <div class="card-flat" style={{ padding: 6, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-        <button class="icon-btn" style={{ background: 'transparent' }} onClick={() => setSel(addDays(sel, -1))} aria-label="Dia anterior"><Svg n="back" w={18} /></button>
-        <span style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 1 }}>
-          <span class="h" style={{ fontSize: 16, fontWeight: 700 }}>{sel === dkey() ? 'hoje' : WEEK[sd.getDay()]}</span>
-          <span style={{ fontSize: 11, fontWeight: 500 }}>{sd.getDate()} de {MONTHS[sd.getMonth()]}</span>
-        </span>
-        <button class="icon-btn" style={{ background: 'transparent' }} onClick={() => setSel(addDays(sel, 1))} aria-label="Próximo dia" disabled={sel >= dkey()}><Svg n="next" w={18} /></button>
+      <div class="card-flat" style={{ padding: '6px 6px 8px', display: 'flex', flexDirection: 'column', gap: 4 }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          <button class="icon-btn" style={{ background: 'transparent' }} onClick={() => goWeek(-7)} aria-label="Semana anterior"><Svg n="back" w={12} /></button>
+          <span class="h" style={{ fontSize: 17 }}>{sel === today ? 'hoje' : WEEK[sd.getDay()]}, {sd.getDate()} de {MONTHS[sd.getMonth()]}</span>
+          <button class="icon-btn" style={{ background: 'transparent' }} onClick={() => goWeek(7)} aria-label="Próxima semana" disabled={addDays(sunday, 7) > today}><Svg n="next" w={12} /></button>
+        </div>
+        <div class="week">
+          {[0, 1, 2, 3, 4, 5, 6].map((i) => {
+            const k = addDays(sunday, i), has = Object.values(filled((couple.logs || {})[k], myId)).some(Boolean);
+            return <button key={k} class={'wd' + (k === sel ? ' on' : '') + (has ? ' has' : '')} disabled={k > today} aria-label={parseKey(k).getDate() + ' de ' + MONTHS[parseKey(k).getMonth()]} aria-pressed={k === sel ? 'true' : 'false'} onClick={() => setSel(k)}>{'DSTQQSS'[i]}<b>{parseKey(k).getDate()}</b><i /></button>;
+          })}
+        </div>
       </div>
-      <Seg items={[['me', 'meu dia'], ['us', 'nosso dia']]} value={tab} onPick={setTab} />
-      <span style={{ fontSize: 12, fontWeight: 500, textAlign: 'center', marginTop: -6 }}>{tab === 'us' ? 'o que vocês registrarem aqui aparece pros dois' : 'registrando como ' + ctx.myName + ' · ' + pNick + ' também vê'}</span>
-      {tab === 'us'
-        ? section('sexo e intimidade', 'registro do casal', 'sexo', REG.sexo, '#E0245E', false)
-        : [
-          section('humor', 'como você se sentiu', 'humor', ela ? REG.humorF : REG.humorM, '#F2A541', false),
-          section('sintomas', 'o corpo hoje', 'sint', me.cycles ? REG.sint.concat(REG.sintC) : REG.sint, '#9B7BD8', false),
-          section('libido', 'escolha uma', 'libido', REG.libido, '#EA8EAB', true),
-          ...(me.cycles ? [section('menstruação', 'fluxo de hoje', 'fluxo', REG.fluxo, '#C21E4F', true), section('secreção vaginal', 'opcional', 'sec', REG.sec, '#6F8FD8', false)] : [])
-        ]}
-      {tab === 'me' && (
+      <div class="quick" role="tablist">
+        {list.map(([id, ic, l]) => (
+          <button key={id} role="tab" aria-selected={cat === id ? 'true' : 'false'} aria-label={'Parte ' + l} class={'qk' + (cat === id ? ' on' : '')} onClick={() => setCat(id)}>
+            <CatIcon n={ic} w={28} />{l}{done[id] && <span class="ok-dot"><Svg n="check" w={10} /></span>}
+          </button>
+        ))}
+      </div>
+      {cat === 'humor' && section('humor', 'como você se sentiu', 'humor', ela ? REG.humorF : REG.humorM)}
+      {cat === 'corpo' && section('sintomas', 'o corpo hoje', 'sint', me.cycles ? REG.sint.concat(REG.sintC) : REG.sint)}
+      {cat === 'ciclo' && [section('menstruação', 'fluxo de hoje', 'fluxo', REG.fluxo, true), section('secreção vaginal', 'opcional', 'sec', REG.sec)]}
+      {cat === 'nos' && [section('sexo e intimidade', 'vale pros dois', 'sexo', REG.sexo, false, 'casal'), section('sua libido', 'escolha uma', 'libido', REG.libido, true)]}
+      {cat === 'remedios' && (
         <div class="card" style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 12 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
             <span class="h" style={{ fontSize: 16, fontWeight: 700 }}>remédios</span>
@@ -275,8 +301,8 @@ export function Registro({ ctx }) {
           </div>
         </div>
       )}
-      <button class="btn" onClick={back}>salvar e voltar pro calendário</button>
-      <span style={{ fontSize: 12, fontWeight: 500, textAlign: 'center' }}>só vocês dois veem esses registros. Tudo salva na hora.</span>
+      <button class="btn" onClick={back}>pronto</button>
+      <span style={{ fontSize: 12, fontWeight: 500, textAlign: 'center' }}>tudo salva na hora. Só você e {pNick} veem.</span>
     </>
   );
 }

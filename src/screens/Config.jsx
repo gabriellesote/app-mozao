@@ -1,5 +1,5 @@
 // src/screens/Config.jsx
-// configurações: cores, perfil, apelidinhos, notificações e atualização
+// perfil: você, seu amor, aparência, notificações, versão e sair
 import { useState, useEffect } from 'preact/hooks';
 import { Svg, Pix, Switch, Sheet, Avatar, shrinkImage, DateInput } from '../ui.jsx';
 import { IC } from '../assets.js';
@@ -8,6 +8,8 @@ import * as D from '../data.js';
 import { fmtLong, dateBR, parseDateBR, birthdayError } from '../util.js';
 import { runningVersion } from '../updater.js';
 import { isNative } from '../native.js';
+import { keyboardOn, setKeyboardOn } from '../Teclado.jsx';
+import { Px } from '../regicons.jsx';
 
 export const SLOTS = [
   { id: 'manha', name: 'bom dia', desc: 'pergunta nova e um bom dia', icon: IC.sunrise },
@@ -17,19 +19,44 @@ export const SLOTS = [
   { id: 'madrugada', name: 'segredinho', desc: 'chega sem som e sem vibrar', icon: IC.moon }
 ];
 
-export function Config({ ctx }) {
-  const { me, partner, pName, update, toast } = ctx;
+const bday = (p) => (p && p.birthday ? fmtLong(p.birthday).replace(/ de \d{4}$/, '') : '');
+
+export function Perfil({ ctx }) {
+  const { me, partner, pName, update, toast, nav } = ctx;
   const [nickEdit, setNickEdit] = useState(false);
   const [prof, setProf] = useState(false);
   const [ver, setVer] = useState('');
+  const [kb, setKb] = useState(keyboardOn());
   useEffect(() => { runningVersion().then(setVer); }, []);
-  const notif = me.notif || {};
-  const setNotif = (id, patch) => D.updateMe({ ['notif.' + id]: { ...(notif[id] || {}), ...patch } });
+  const active = SLOTS.filter((s) => ((me.notif || {})[s.id] || {}).on).length;
 
   return (
     <>
-      <div class="card-flat" style={{ padding: 18, display: 'flex', flexDirection: 'column', gap: 14 }}>
-        <span class="h" style={{ fontSize: 17, fontWeight: 700 }}>paleta de cores</span>
+      {update && (
+        <div class="card" style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <span class="h" style={{ fontSize: 17 }}>tem versão nova do Ganka</span>
+          <button class="btn sm flat" onClick={() => update.open()}>atualizar pra versão {update.version}</button>
+        </div>
+      )}
+      <div class="card" style={{ padding: '20px 16px 16px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10, textAlign: 'center' }}>
+        <span style={{ display: 'flex', alignItems: 'center' }}>
+          <Avatar person={me} size={84} ring /><span style={{ margin: '0 -9px', zIndex: 1 }}><Pix src={IC.heart} w={34} /></span><Avatar person={partner} size={84} ring />
+        </span>
+        <span class="h" style={{ fontSize: 21, lineHeight: 1.15 }}>{ctx.myName} e {pName}</span>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0,1fr))', gap: 8, width: '100%' }}>
+          <button class="btn sm flat" style={{ padding: '0 8px' }} onClick={() => setProf(true)}>editar perfil</button>
+          <button class="btn-ghost sm" style={{ padding: '0 8px' }} onClick={() => setNickEdit(true)}>apelidinhos</button>
+        </div>
+      </div>
+      <div class="card-flat" style={{ padding: '2px 14px' }}>
+        {[[me, me.name, bday(me) || 'toque em editar perfil pra colocar', pName + ' te chama de', (partner && partner.nicks) || []],
+          [partner, partner ? partner.name : '…', bday(partner) || 'ainda não colocou', 'você chama de', me.nicks || []]].map(([p, name, b, call, nicks], i) => (
+          <div key={i} class="row"><Avatar person={p} size={40} /><span class="tx"><b>{name}</b><span>aniversário: {b}</span><span>{call}: {nicks.join(' · ') || 'ainda sem apelido'}</span></span></div>
+        ))}
+      </div>
+
+      <div class="sec"><span class="h" style={{ fontSize: 19 }}>aparência</span></div>
+      <div class="card-flat" style={{ padding: '16px 14px 2px', display: 'flex', flexDirection: 'column', gap: 12 }}>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, minmax(0,1fr))', gap: 8 }}>
           {PALS.map((x) => (
             <button key={x.id} onClick={() => D.updateMe({ palette: x.id })} aria-label={x.name} aria-pressed={me.palette === x.id ? 'true' : 'false'}
@@ -42,43 +69,46 @@ export function Config({ ctx }) {
           ))}
         </div>
         <span class="hint">cada um escolhe a sua, não muda no celular do outro</span>
+        <div class="row line">
+          <span class="tile" style={{ color: 'var(--strong)' }}><Px n="teclado" w={24} /></span>
+          <span class="tx"><b>teclado do Ganka</b><span>nas cores do seu tema. Ele não corrige palavras nem desliza: se sentir falta, desliga aqui</span></span>
+          <Switch on={kb} label="Teclado do Ganka" onClick={() => { setKeyboardOn(!kb); setKb(!kb); }} />
+        </div>
       </div>
 
-      <div class="card-flat" style={{ padding: '6px 18px', display: 'flex', flexDirection: 'column' }}>
-        <button onClick={() => setProf(true)} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 0', border: 'none', background: 'transparent', textAlign: 'left', color: 'var(--deep)', borderBottom: '1px solid rgba(74,44,58,.08)' }}>
-          <Avatar person={me} size={46} />
-          <span style={{ display: 'flex', flexDirection: 'column', gap: 3, flex: 1 }}>
-            <span style={{ fontSize: 15, fontWeight: 700 }}>{me.name}</span>
-            <span style={{ fontSize: 12, fontWeight: 600 }}>aniversário: {me.birthday ? fmtLong(me.birthday).replace(/ de \d{4}$/, '') : 'toque pra colocar'}</span>
-            <span style={{ fontSize: 12, fontWeight: 600 }}>como {pName} te chama: {((partner && partner.nicks) || []).join(' · ') || 'ainda sem apelido'}</span>
-          </span>
-          <Svg n="next" w={10} />
+      <div class="sec"><span class="h" style={{ fontSize: 19 }}>ajustes</span></div>
+      <div class="card-flat" style={{ padding: '2px 14px' }}>
+        <button class="row" onClick={() => nav('avisos')}>
+          <span class="tile"><Pix src={IC.bell} w={26} /></span>
+          <span class="tx"><b>notificações</b><span>{active ? active + (active === 1 ? ' ligada' : ' ligadas') + ' por dia' : 'todas desligadas'}</span></span><Svg n="next" w={9} />
         </button>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 0', borderBottom: '1px solid rgba(74,44,58,.08)' }}>
-          <Avatar person={partner} size={46} />
-          <span style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
-            <span style={{ fontSize: 15, fontWeight: 700 }}>{partner ? partner.name : '…'}</span>
-            <span style={{ fontSize: 12, fontWeight: 600 }}>aniversário: {partner && partner.birthday ? fmtLong(partner.birthday).replace(/ de \d{4}$/, '') : 'ainda não colocou'}</span>
-            <span style={{ fontSize: 12, fontWeight: 600 }}>como você chama {pName}: {(me.nicks || []).join(' · ') || 'ainda sem apelido'}</span>
-          </span>
-        </div>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, padding: '12px 0' }}>
-          <span style={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
-            <span style={{ fontSize: 14, fontWeight: 700 }}>você tem ciclos menstruais?</span>
-            <span style={{ fontSize: 11.5, fontWeight: 500 }}>mostra o registro de menstruação no seu calendário</span>
-          </span>
+        <div class="row">
+          <span class="tile"><Px n="gota1" w={28} /></span>
+          <span class="tx"><b>ciclo menstrual</b><span>mostra o registro de menstruação no calendário</span></span>
           <Switch on={!!me.cycles} label="Tenho ciclos menstruais" onClick={() => D.updateMe({ cycles: !me.cycles })} />
         </div>
-        <div style={{ padding: '0 0 12px' }}>
-          <button class="btn-ghost sm" style={{ width: '100%', borderColor: 'var(--strong)', background: 'transparent' }} onClick={() => setNickEdit(true)}>editar apelidinhos de {pName}</button>
+        <div class="row">
+          <span class="tile"><Pix src={IC.gift} w={26} /></span>
+          <span class="tx"><b>versão {ver || '…'}</b><span>{update ? 'tem uma mais nova esperando' : 'o app procura versão nova sozinho'}</span></span>
+          {isNative && !update && <button class="btn-ghost sm" style={{ padding: '0 12px' }} onClick={() => ctx.checkNow && ctx.checkNow()}>procurar</button>}
         </div>
       </div>
+      <button class="link" onClick={() => D.logOut()}>sair da conta</button>
 
-      <div class="card-flat" style={{ padding: '18px 18px 8px', display: 'flex', flexDirection: 'column' }}>
-        <span class="h" style={{ fontSize: 17, fontWeight: 700 }}>notificações do dia</span>
-        <span style={{ fontSize: 12, fontWeight: 600, margin: '4px 0 6px' }}>toque no horário pra mudar. Cada uma chega uma vez por dia.</span>
-        {!isNative && <span class="hint" style={{ marginBottom: 6 }}>(no navegador as notificações não aparecem, só no celular)</span>}
-        {SLOTS.map((s) => {
+      {nickEdit && <NickSheet me={me} pName={pName} onClose={() => setNickEdit(false)} />}
+      {prof && <ProfileSheet me={me} toast={toast} onClose={() => setProf(false)} />}
+    </>
+  );
+}
+
+export function Avisos({ ctx }) {
+  const notif = ctx.me.notif || {};
+  const setNotif = (id, patch) => D.updateMe({ ['notif.' + id]: { ...(notif[id] || {}), ...patch } });
+  return (
+    <div class="card-flat" style={{ padding: '14px 14px 4px', display: 'flex', flexDirection: 'column' }}>
+      <span style={{ fontSize: 13, margin: '0 0 8px' }}>toque no horário pra mudar. Cada uma chega uma vez por dia.</span>
+      {!isNative && <span class="hint" style={{ marginBottom: 6 }}>(no navegador as notificações não aparecem, só no celular)</span>}
+      {SLOTS.map((s) => {
           const n = notif[s.id] || {};
           return (
             <div key={s.id} style={{ display: 'flex', alignItems: 'center', gap: 10, minHeight: 66, padding: '8px 0', borderTop: '1px solid rgba(74,44,58,.08)' }}>
@@ -92,24 +122,7 @@ export function Config({ ctx }) {
             </div>
           );
         })}
-      </div>
-
-      <div class="card-flat" style={{ padding: 18, display: 'flex', flexDirection: 'column', gap: 10 }}>
-        <span class="h" style={{ fontSize: 17, fontWeight: 700 }}>versão do app</span>
-        <span style={{ fontSize: 13, fontWeight: 600 }}>você está na versão {ver || '…'}</span>
-        {update ? (
-          <button class="btn sm flat" onClick={() => update.open()}>atualizar pra versão {update.version}</button>
-        ) : (
-          <span class="hint">o Ganka procura versão nova sozinho toda vez que abre. Quando tiver, ele pergunta se pode atualizar.</span>
-        )}
-        {isNative && !update && <button class="btn-ghost sm" onClick={() => ctx.checkNow && ctx.checkNow()}>procurar agora</button>}
-      </div>
-
-      <button class="link" onClick={() => D.logOut()}>sair da conta</button>
-
-      {nickEdit && <NickSheet me={me} pName={pName} onClose={() => setNickEdit(false)} />}
-      {prof && <ProfileSheet me={me} toast={toast} onClose={() => setProf(false)} />}
-    </>
+    </div>
   );
 }
 

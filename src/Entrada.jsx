@@ -369,7 +369,7 @@ export function Celebrate({ me, partner, onDone }) {
         <span style={{ fontSize: 13, fontWeight: 500 }}>“vi um gatinho e lembrei de você”</span>
       </div>
       <button class="btn" onClick={finish}>entrar no Ganka</button>
-      <span style={{ fontSize: 12, fontWeight: 500, textAlign: 'center' }}>dá pra mudar depois nas configurações</span>
+      <span style={{ fontSize: 12, fontWeight: 500, textAlign: 'center' }}>dá pra mudar depois no perfil</span>
     </Page>
   );
 }

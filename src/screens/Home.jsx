@@ -1,12 +1,13 @@
 // src/screens/Home.jsx
-// início, interagir (o coração do menu) e "mais"
+// início, "nós" (tudo que é do casal) e carinho (o coração do menu)
 import { useState } from 'preact/hooks';
 import { Svg, Pix } from '../ui.jsx';
 import { IC } from '../assets.js';
 import * as D from '../data.js';
-import { countStats, dkey, fmtTime } from '../util.js';
+import { countStats, dkey, fmtTime, parseKey, addDays } from '../util.js';
 import { questionFor } from '../seed.js';
 import { heartbeat } from '../native.js';
+import { openLog } from './Days.jsx';
 
 // com 3 dígitos ou mais as plaquinhas encolhem pra caber no cartão
 const Digits = ({ n }) => {
@@ -18,21 +19,57 @@ const Digits = ({ n }) => {
   );
 };
 
+// o que está esperando por mim agora (usado nos avisos do início e nos numerozinhos dos atalhos)
+function pending(ctx) {
+  const { couple, myId } = ctx, today = dkey();
+  const vals = (o) => Object.values(o || {});
+  return {
+    vales: vals(couple.vales).filter((v) => v.to === myId && !v.redeemedAt).length,
+    rems: vals(couple.rems).filter((r) => r.to === myId && !r.done && r.date <= today)
+  };
+}
+// próxima data especial ou aniversário, até 14 dias à frente
+function nextDate({ couple, me, partner, pName }) {
+  for (let i = 0; i <= 14; i++) {
+    const k = addDays(dkey(), i);
+    const e = Object.values(couple.events || {}).find((x) => x.date === k || (x.yearly && x.date.slice(5) === k.slice(5) && x.date <= k));
+    const bd = [me, partner].find((p) => p && p.birthday && p.birthday.slice(5) === k.slice(5));
+    if (e || bd) return { t: e ? e.t : bd.id === me.id ? 'seu aniversário' : 'aniversário de ' + pName, when: i === 0 ? 'é hoje!' : i === 1 ? 'é amanhã' : 'faltam ' + i + ' dias', cake: !e };
+  }
+  return null;
+}
+// uma ideia por dia, pra nenhuma função ficar esquecida
+const IDEAS = [
+  ['cartas', IC.envelope, 'escreve uma carta', 'pra abrir num dia difícil'], ['roleta', IC.flower, 'gira a roleta do date', 'deixa a sorte escolher'],
+  ['vales', IC.ticket, 'dá um vale de presente', 'massagem, café na cama…'], ['album', IC.camera, 'guarda uma foto nova', 'a favorita da semana'],
+  ['juntos', IC.sparkle, 'escolham algo pra fazer', 'e marquem quando rolar'], ['lembretes', IC.bell, 'manda um lembrete', 'um cuidado na hora certa'],
+  ['conquistas', IC.trophy, 'relembra uma conquista', 'a história de vocês']
+];
+const Row = ({ icon, t, sub, onClick }) => (
+  <button class="row" onClick={onClick}>
+    <span class="tile"><Pix src={icon} w={26} /></span>
+    <span class="tx"><b>{t}</b><span>{sub}</span></span>
+    <Svg n="next" w={9} />
+  </button>
+);
+
 export function Home({ ctx }) {
   const { couple, myId, pId, pNick, nav, love } = ctx;
   const cin = countStats((couple.counts || {})[pId]);
   const cout = countStats((couple.counts || {})[myId]);
   const lastFromThem = love.find((l) => l.from === pId && l.text);
-  const bucket = Object.values(couple.bucket || {});
-  const done = bucket.filter((b) => b.done).length;
-  const ach = Object.values(couple.ach || {}).filter((a) => !a.locked).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
   const today = dkey();
   const ans = (couple.answers || {})[today] || {};
-  const q = questionFor(today);
-  const qStatus = ans[myId] && ans[pId] ? 'vocês dois já responderam, toque pra ver' : ans[myId] ? 'esperando a resposta de ' + pNick : 'responda pra ver a de ' + pNick;
+  const pend = pending(ctx), date = nextDate(ctx);
+  const myLog = ((couple.logs || {})[today] || {})[myId];
+  const idea = IDEAS[Math.floor(parseKey(today).getTime() / 86400000) % IDEAS.length];
+  const apps = [
+    ['cartas', IC.envelope, 'cartas'], ['vales', IC.ticket, 'vales', pend.vales], ['roleta', IC.flower, 'roleta'], ['juntos', IC.sparkle, 'fazer juntos'],
+    ['album', IC.camera, 'álbum'], ['conquistas', IC.trophy, 'conquistas'], ['lembretes', IC.bell, 'lembretes', pend.rems.length], ['pergunta', IC.envHeart, 'pergunta', ans[myId] ? 0 : 1]
+  ];
   return (
     <>
-      <button onClick={() => nav('lembrei')} class="card" style={{ textAlign: 'left', display: 'flex', flexDirection: 'column', gap: 12, padding: 16, color: 'var(--deep)' }}>
+      <button onClick={() => nav('lembrei')} class="card" style={{ textAlign: 'left', display: 'flex', flexDirection: 'column', gap: 12, padding: 14, color: 'var(--deep)' }}>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0,1fr))', gap: 10, width: '100%' }}>
           {[[cin, IC.thought, pNick + ' pensou em ti hoje'], [cout, IC.heartsSoft, 'você pensou em ' + pNick]].map(([c, ic, label], i) => (
             <div key={i} class="soft" style={{ padding: 12, display: 'flex', flexDirection: 'column', gap: 4, position: 'relative' }}>
@@ -48,27 +85,82 @@ export function Home({ ctx }) {
         </span>
       </button>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0,1fr))', gap: 12 }}>
-        <button onClick={() => nav('conquistas')} class="card" style={{ textAlign: 'left', padding: 14, display: 'flex', flexDirection: 'column', gap: 8, color: 'var(--deep)' }}>
-          <span class="tile"><Pix src={IC.trophy} w={25} /></span>
-          <span class="h" style={{ fontSize: 15, fontWeight: 700 }}>conquistas</span>
-          <span style={{ fontSize: 11.5, fontWeight: 500 }}>{ach[0] ? 'última: ' + ach[0].title.toLowerCase() : 'a história de vocês'}</span>
-        </button>
-        <button onClick={() => nav('juntos')} class="card" style={{ textAlign: 'left', padding: 14, display: 'flex', flexDirection: 'column', gap: 8, color: 'var(--deep)' }}>
-          <span class="tile"><Pix src={IC.sparkle} w={25} /></span>
-          <span class="h" style={{ fontSize: 15, fontWeight: 700 }}>fazer juntos</span>
-          <span style={{ fontSize: 11.5, fontWeight: 500 }}>{done} de {bucket.length} feitas</span>
-        </button>
+      <div class="apps">
+        {apps.map(([s, ic, l, n]) => (
+          <button key={s} class="app" onClick={() => nav(s)}>
+            <span class="sq"><Pix src={ic} w={32} />{n > 0 && <span class="badge" aria-label={n + ' esperando você'}>{n}</span>}</span>{l}
+          </button>
+        ))}
       </div>
 
+      <div class="sec"><span class="h" style={{ fontSize: 19 }}>pra hoje</span></div>
       <button onClick={() => nav('pergunta')} class="card" style={{ textAlign: 'left', padding: '14px 16px', display: 'flex', gap: 14, alignItems: 'flex-start', color: 'var(--deep)' }}>
         <span class="tile"><Pix src={IC.envHeart} w={28} /></span>
         <span style={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 }}>
           <span class="label">pergunta do dia</span>
-          <span class="h" style={{ fontSize: 16, fontWeight: 700, lineHeight: 1.25 }}>{q}</span>
-          <span style={{ fontSize: 11.5, fontWeight: 500 }}>{qStatus}</span>
+          <span class="h" style={{ fontSize: 17, lineHeight: 1.25 }}>{questionFor(today)}</span>
+          <span style={{ fontSize: 12.5 }}>{ans[myId] && ans[pId] ? 'vocês dois já responderam, toque pra ver' : ans[myId] ? 'esperando a resposta de ' + pNick : 'responda pra ver a de ' + pNick}</span>
         </span>
       </button>
+      <div class="card-flat" style={{ padding: '2px 14px' }}>
+        {date && <Row icon={date.cake ? IC.party : IC.star} t={date.t} sub={date.when} onClick={() => nav('calendario')} />}
+        {pend.rems[0] && <Row icon={IC.bell} t={pend.rems[0].text} sub={'lembrete · ' + pend.rems[0].time + (pend.rems.length > 1 ? ' · mais ' + (pend.rems.length - 1) : '')} onClick={() => nav('lembretes')} />}
+        {!myLog && <Row icon={IC.notepad} t="como foi seu dia?" sub="registra humor e corpo em segundos" onClick={() => { openLog(today, 'humor'); nav('registro'); }} />}
+        <Row icon={idea[1]} t={idea[2]} sub={idea[3]} onClick={() => nav(idea[0])} />
+      </div>
+    </>
+  );
+}
+
+// aba "nós": tudo que é do casal, com um pedacinho de cada coisa já à mostra
+export function Nos({ ctx }) {
+  const { couple, nav, photos, pNick, myId } = ctx;
+  const vals = (o) => Object.values(o || {});
+  const ach = vals(couple.ach), won = ach.filter((x) => !x.locked).sort((x, y) => (y.date || '').localeCompare(x.date || ''));
+  const bucket = vals(couple.bucket), done = bucket.filter((x) => x.done).length;
+  const next = bucket.filter((x) => !x.done).sort((x, y) => (x.order || 0) - (y.order || 0))[0];
+  const letters = vals(couple.letters).filter((l) => l.to === myId).length, pend = pending(ctx), places = vals(couple.places).length;
+  const Sec = ({ t }) => <div class="sec"><span class="h" style={{ fontSize: 19 }}>{t}</span></div>;
+  const progress = (n, total) => <span class="bar" style={{ marginTop: 5 }}><span style={{ width: (total ? (n / total) * 100 : 0) + '%' }} /></span>;
+  return (
+    <>
+      <Sec t="memórias" />
+      <button class="card" onClick={() => nav('album')} style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 12, textAlign: 'left', color: 'var(--deep)' }}>
+        <span style={{ display: 'flex', alignItems: 'center', gap: 12, width: '100%' }}>
+          <span class="tile"><Pix src={IC.camera} w={27} /></span>
+          <span style={{ flex: 1, minWidth: 0 }}><span class="h" style={{ display: 'block', fontSize: 17 }}>nosso álbum</span><span style={{ fontSize: 12.5 }}>{photos.length ? photos.length + (photos.length === 1 ? ' foto guardada' : ' fotos guardadas') : 'coloca a primeira foto'}</span></span>
+          <Svg n="next" w={9} />
+        </span>
+        {photos.length > 0 && <span style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0,1fr))', gap: 8, width: '100%' }}>
+          {photos.slice(0, 4).map((p) => <img key={p.id} src={p.data} alt={p.cap || 'foto'} style={{ width: '100%', aspectRatio: '1', objectFit: 'cover', borderRadius: 8, border: '2px solid #fff' }} />)}
+        </span>}
+      </button>
+      <div class="card-flat" style={{ padding: '2px 14px' }}>
+        <button class="row" onClick={() => nav('conquistas')}>
+          <span class="tile"><Pix src={IC.trophy} w={27} /></span>
+          <span class="tx"><b>conquistas</b><span>{won[0] ? 'última: ' + won[0].title.toLowerCase() : 'a história de vocês'}</span>{progress(won.length, ach.length)}</span>
+          <span style={{ fontSize: 14 }}>{won.length}/{ach.length}</span>
+        </button>
+        <Row icon={IC.thought} t="lembrei de você" sub={'quantas vezes ' + pNick + ' pensou em ti'} onClick={() => nav('lembrei')} />
+      </div>
+
+      <Sec t="planos" />
+      <div class="card-flat" style={{ padding: '2px 14px' }}>
+        <button class="row" onClick={() => nav('juntos')}>
+          <span class="tile"><Pix src={IC.sparkle} w={27} /></span>
+          <span class="tx"><b>fazer juntos</b><span>{next ? 'que tal: ' + next.title.toLowerCase() : 'coloquem ideias novas'}</span>{progress(done, bucket.length)}</span>
+          <span style={{ fontSize: 14 }}>{done}/{bucket.length}</span>
+        </button>
+        <Row icon={IC.flower} t="roleta do date" sub={places ? places + (places === 1 ? ' lugar' : ' lugares') + ' na roleta' : 'coloquem os lugares que querem ir'} onClick={() => nav('roleta')} />
+      </div>
+
+      <Sec t="mimos" />
+      <div class="card-flat" style={{ padding: '2px 14px' }}>
+        <Row icon={IC.envelope} t="abra quando…" sub={letters ? letters + (letters === 1 ? ' carta pra você' : ' cartas pra você') : 'cartas pra hora certa'} onClick={() => nav('cartas')} />
+        <Row icon={IC.ticket} t="vale-presentes" sub={pend.vales ? pend.vales + ' pra resgatar' : 'dá um vale pra ' + pNick} onClick={() => nav('vales')} />
+        <Row icon={IC.envHeart} t="pergunta do dia" sub="e as respostas de antes" onClick={() => nav('pergunta')} />
+        <Row icon={IC.bell} t="lembretes" sub={pend.rems.length ? pend.rems.length + ' pra você agora' : 'um cuidando do outro'} onClick={() => nav('lembretes')} />
+      </div>
     </>
   );
 }
@@ -150,46 +242,13 @@ export function Interagir({ ctx }) {
         )}
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0,1fr))', gap: 8 }}>
-        {[['cartas', IC.envelope, 'carta'], ['vales', IC.ticket, 'vale'], ['lembretes', IC.bell, 'lembrete'], ['roleta', IC.flower, 'roleta']].map(([s, ic, l]) => (
-          <button key={s} onClick={() => nav(s)} class="card" style={{ padding: '10px 4px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4, fontSize: 11.5, fontWeight: 600, color: 'var(--deep)' }}>
-            <Pix src={ic} w={25} />{l}
-          </button>
+      <div class="sec"><span class="h" style={{ fontSize: 19 }}>mandar um mimo</span></div>
+      <div class="apps" style={{ gridTemplateColumns: 'repeat(3, minmax(0,1fr))' }}>
+        {[['cartas', IC.envelope, 'carta'], ['vales', IC.ticket, 'vale'], ['lembretes', IC.bell, 'lembrete']].map(([s, ic, l]) => (
+          <button key={s} class="app" onClick={() => nav(s)}><span class="sq"><Pix src={ic} w={32} /></span>{l}</button>
         ))}
       </div>
     </>
-  );
-}
-
-export function Mais({ ctx }) {
-  const { couple, nav, myId, pId, love } = ctx;
-  const rems = Object.values(couple.rems || {}).filter((r) => !r.done && (r.to === myId)).length;
-  const bucket = Object.values(couple.bucket || {});
-  const vales = Object.values(couple.vales || {}).filter((v) => v.to === myId && !v.redeemedAt).length;
-  const places = Object.keys(couple.places || {}).length;
-  const today = dkey();
-  const ans = ((couple.answers || {})[today] || {});
-  const cin = countStats((couple.counts || {})[pId]);
-  const items = [
-    ['lembretes', IC.bell, 'lembretes', rems + ' pra você'],
-    ['juntos', IC.sparkle, 'coisas pra fazer juntos', bucket.filter((b) => b.done).length + ' de ' + bucket.length + ' feitas'],
-    ['cartas', IC.envelope, 'abra quando…', 'cartas pra hora certa'],
-    ['pergunta', IC.envHeart, 'pergunta do dia', ans[myId] ? 'respondida hoje' : 'esperando você'],
-    ['vales', IC.ticket, 'vale-presentes', vales + ' pra resgatar'],
-    ['roleta', IC.flower, 'roleta do date', places + ' lugares na roleta'],
-    ['album', IC.camera, 'nosso álbum', 'as fotos favoritas'],
-    ['lembrei', IC.thought, 'lembrei de você', cin.day + (cin.day === 1 ? ' vez hoje' : ' vezes hoje')]
-  ];
-  return (
-    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0,1fr))', gap: 14 }}>
-      {items.map(([s, ic, t, sub]) => (
-        <button key={s} onClick={() => nav(s)} class="card-flat" style={{ textAlign: 'left', padding: 16, display: 'flex', flexDirection: 'column', gap: 8, minHeight: 118, color: 'var(--deep)' }}>
-          <span class="tile" style={{ width: 46, height: 46, borderRadius: 10 }}><Pix src={ic} w={28} /></span>
-          <span class="h" style={{ fontSize: 16, fontWeight: 700 }}>{t}</span>
-          <span style={{ fontSize: 12, fontWeight: 600 }}>{sub}</span>
-        </button>
-      ))}
-    </div>
   );
 }
 

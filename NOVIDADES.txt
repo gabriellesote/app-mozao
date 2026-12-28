@@ -1,1 +1,1 @@
-textos compridos não são mais cortados, tudo funciona melhor sem internet, datas digitadas em todas as telas e vários consertos
+app de cara nova: menu novo, tudo à vista no início, calendário e registro com desenhos, perfil com os ajustes e um teclado nas cores do seu tema
