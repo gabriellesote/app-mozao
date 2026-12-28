@@ -50,6 +50,13 @@ export function errMsg(e) {
   return map[c] || (e && e.friendly) || 'deu algo errado. Tenta de novo';
 }
 function fail(msg) { const e = new Error(msg); e.friendly = msg; return e; }
+// se o servidor recusa uma gravação que sempre deveria passar, faltou publicar as regras do Firestore
+async function rulesGuard(p) {
+  try { return await p; } catch (e) {
+    if (e && e.code === 'permission-denied') throw fail('o servidor recusou a gravação. Confere se as regras do Firestore (arquivo firestore.rules) foram publicadas');
+    throw e;
+  }
+}
 
 // ---------- conta ----------
 export const onAuth = (cb) => (configured ? onAuthStateChanged(auth, cb) : (cb(null), () => {}));
@@ -60,11 +67,11 @@ export async function signUp({ name, email, password, birthday, cycles, pronoun,
   if ((password || '').length < 8) throw fail('a senha precisa ter pelo menos 8 caracteres');
   const cred = await createUserWithEmailAndPassword(auth, email.trim(), password);
   await updateProfile(cred.user, { displayName: name.trim() });
-  await setDoc(doc(db, 'users', cred.user.uid), {
+  await rulesGuard(setDoc(doc(db, 'users', cred.user.uid), {
     name: name.trim(), email: email.trim(), birthday: birthday || '', cycles: !!cycles, pronoun: pronoun || 'ela',
     photo: photo || '', nicks: [], palette: 'rosa', coupleId: null, createdAt: serverTimestamp(),
     notif: { manha: { on: true, time: '08:00' }, almoco: { on: true, time: '12:30' }, tarde: { on: true, time: '16:00' }, janta: { on: true, time: '20:00' }, madrugada: { on: false, time: '03:00' } }
-  });
+  }));
   return cred.user;
 }
 export const logIn = (email, password) => signInWithEmailAndPassword(auth, email.trim(), password);
@@ -108,7 +115,7 @@ export async function createCouple(myName) {
     expiresAt: Timestamp.fromMillis(Date.now() + 24 * 3600 * 1000), usedBy: null
   });
   b.update(doc(db, 'users', me), { coupleId: cref.id });
-  await b.commit();
+  await rulesGuard(b.commit());
   return { coupleId: cref.id, code };
 }
 

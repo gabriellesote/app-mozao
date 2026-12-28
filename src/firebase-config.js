@@ -1,11 +1,11 @@
 // src/firebase-config.js
-// Cole aqui a configuração do seu projeto Firebase (Configurações do projeto > Seus apps > App da Web).
+// Configuração do projeto Firebase "ganka-baf2c" (Configurações do projeto > Seus apps > App da Web).
 // Esses valores não são secretos: o que protege os dados são as regras em firestore.rules.
 export default {
-  apiKey: '',
-  authDomain: '',
-  projectId: '',
-  storageBucket: '',
-  messagingSenderId: '',
-  appId: ''
+  apiKey: 'AIzaSyA_6jzNn7fOMEisr8u0Klch1SogebQYS5U',
+  authDomain: 'ganka-baf2c.firebaseapp.com',
+  projectId: 'ganka-baf2c',
+  storageBucket: 'ganka-baf2c.firebasestorage.app',
+  messagingSenderId: '923887822557',
+  appId: '1:923887822557:web:8188724d102d7c884f5d34'
 };

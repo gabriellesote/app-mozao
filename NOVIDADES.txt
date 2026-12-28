@@ -1,1 +1,1 @@
-primeira versão do Ganka: contas, conexão por código e tudo do protótipo funcionando de verdade
+servidor ligado: agora vocês já podem criar as contas e se conectar pelo código
