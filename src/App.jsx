@@ -3,7 +3,7 @@
 import { useState, useEffect, useRef } from 'preact/hooks';
 import { Sky, Svg, Sheet } from './ui.jsx';
 import { Auth, Connect, Waiting, Celebrate } from './Entrada.jsx';
-import Main from './Main.jsx';
+import Main from './Shell.jsx';
 import * as D from './data.js';
 import { applyPalette } from './theme.js';
 import { appReady, checkUpdate, applyUpdate } from './updater.js';
@@ -72,9 +72,11 @@ export default function App() {
   useEffect(() => {
     if (!me || !couple || !pId) return;
     const key = 'ganka-seen-' + me.id;
-    const prev = seen.current || JSON.parse(localStorage.getItem(key) || 'null') || { love: Date.now(), poke: Date.now(), vales: {}, letters: {}, rems: {} };
+    const stored = seen.current || JSON.parse(localStorage.getItem(key) || 'null');
+    const firstRun = !stored; // primeira vez neste celular: só marca tudo como visto, sem avisar
+    const prev = stored || { love: Date.now(), poke: Date.now(), vales: {}, letters: {}, rems: {} };
     const next = { ...prev };
-    const alert = (title, body, k) => (document.hidden ? notifyNow(title, body, k) : toast(title + (body ? ': ' + body : '')));
+    const alert = (title, body, k) => { if (firstRun) return; if (document.hidden) notifyNow(title, body, k); else toast(title + (body ? ': ' + body : '')); };
     const newLove = love.filter((l) => l.from === pId && l.at > prev.love);
     if (newLove.length) { const l = newLove[0]; alert(pNick + ' pensou em ti', l.text || 'lembrou de você agora', 'love' + l.at); next.love = Math.max(...newLove.map((x) => x.at)); }
     const pk = couple.poke;
@@ -118,7 +120,8 @@ export default function App() {
 
   const startUpdate = async () => {
     if (!upd) return;
-    if (upd.needsApk) { window.open(upd.apkUrl || 'https://github.com/' + 'gabriellesote/app-mozao/releases/latest', '_blank'); return; }
+    // link externo: o Capacitor abre no navegador do celular
+    if (upd.needsApk) { window.location.href = upd.apkUrl || 'https://github.com/gabriellesote/app-mozao/releases/latest'; return; }
     setUpdProg(0);
     try { await applyUpdate(upd, setUpdProg); }
     catch (e) { setUpdProg(-1); toast('não consegui baixar a atualização agora. Tenta de novo mais tarde'); }

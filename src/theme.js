@@ -9,10 +9,17 @@ export const PALS = [
 export function pal(id) {
   return PALS.find((p) => p.id === id) || PALS[0];
 }
+import { Capacitor } from '@capacitor/core';
+import { StatusBar, Style } from '@capacitor/status-bar';
+
 export function applyPalette(id) {
   const p = pal(id), r = document.documentElement.style;
   for (const k of ['accent', 'strong', 'deep', 'soft', 'bg', 'alt']) r.setProperty('--' + k, p[k]);
   const meta = document.querySelector('meta[name=theme-color]');
   if (meta) meta.setAttribute('content', p.alt);
+  if (Capacitor.isNativePlatform()) {
+    StatusBar.setBackgroundColor({ color: p.alt }).catch(() => {});
+    StatusBar.setStyle({ style: Style.Light }).catch(() => {});
+  }
   return p;
 }

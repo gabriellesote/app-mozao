@@ -1,4 +1,4 @@
-// src/Main.jsx
+// src/Shell.jsx
 // casca do app: cabeçalho, menu de baixo, navegação e telas
 import { useState, useEffect, useRef } from 'preact/hooks';
 import { App as CapApp } from '@capacitor/app';
