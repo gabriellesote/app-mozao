@@ -1,0 +1,1 @@
+primeira versão do Ganka: contas, conexão por código e tudo do protótipo funcionando de verdade

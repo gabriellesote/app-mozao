@@ -94,7 +94,9 @@ jobs:
         run: |
           V=${{ steps.v.outputs.version }}
           BASE=https://github.com/${{ github.repository }}/releases/download/v$V
-          NOTES=$(git log -1 --pretty=%B | head -c 600)
+          # texto que aparece no aviso de atualização: a primeira linha de NOVIDADES.txt
+          NOTES=$(head -n 1 NOVIDADES.txt 2>/dev/null | head -c 300)
+          [ -n "$NOTES" ] || NOTES=$(git log -1 --pretty=%s)
           node -e "require('fs').writeFileSync('release/update.json', JSON.stringify({version: process.argv[1], native: Number(process.argv[2]), bundle: process.argv[3] + '/bundle-' + process.argv[1] + '.zip', apk: process.argv[3] + '/ganka.apk', notes: process.argv[4]}, null, 2))" "$V" "${{ steps.v.outputs.native }}" "$BASE" "$NOTES"
           cat release/update.json
           gh release create "v$V" release/* --title "Ganka $V" --notes "$NOTES"

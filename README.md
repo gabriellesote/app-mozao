@@ -30,7 +30,7 @@ Os valores do `firebaseConfig` não são senha: o que protege os dados são as r
 ## Publicar uma versão nova
 
 1. Mude o código.
-2. Suba a versão em `package.json` (ex.: `1.0.0` → `1.0.1`).
+2. Suba a versão em `package.json` (ex.: `1.0.0` → `1.0.1`) e escreva na primeira linha de `NOVIDADES.txt` o que mudou (é o texto que aparece no aviso de atualização).
 3. Se mexeu em algo nativo (plugin, permissão, ícone), suba também `NATIVE_VERSION` em `src/version.js`.
 4. Push na `main`. O GitHub gera a Release e os celulares recebem o aviso de atualização na próxima vez que abrirem o app.
 
