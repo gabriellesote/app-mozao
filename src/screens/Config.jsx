@@ -1,11 +1,11 @@
 // src/screens/Config.jsx
 // configurações: cores, perfil, apelidinhos, notificações e atualização
 import { useState, useEffect } from 'preact/hooks';
-import { Svg, Pix, Switch, Sheet, Avatar, shrinkImage } from '../ui.jsx';
+import { Svg, Pix, Switch, Sheet, Avatar, shrinkImage, DateInput } from '../ui.jsx';
 import { IC } from '../assets.js';
 import { PALS } from '../theme.js';
 import * as D from '../data.js';
-import { fmtLong } from '../util.js';
+import { fmtLong, dateBR, parseDateBR, birthdayError } from '../util.js';
 import { runningVersion } from '../updater.js';
 import { isNative } from '../native.js';
 
@@ -132,11 +132,13 @@ function NickSheet({ me, pName, onClose }) {
 }
 
 function ProfileSheet({ me, toast, onClose }) {
-  const [f, setF] = useState({ name: me.name || '', birthday: me.birthday || '', photo: me.photo || '', pronoun: me.pronoun || 'ela' });
+  const [f, setF] = useState({ name: me.name || '', birthday: dateBR(me.birthday), photo: me.photo || '', pronoun: me.pronoun || 'ela' });
   const pick = async (e) => { const file = e.target.files && e.target.files[0]; if (file) setF({ ...f, photo: await shrinkImage(file, 240, 0.8) }); };
   const save = async () => {
     if (!f.name.trim()) return toast('coloca seu nome');
-    await D.updateMe({ name: f.name.trim(), birthday: f.birthday, photo: f.photo, pronoun: f.pronoun });
+    const bad = birthdayError(f.birthday);
+    if (bad) return toast(bad);
+    await D.updateMe({ name: f.name.trim(), birthday: parseDateBR(f.birthday) || '', photo: f.photo, pronoun: f.pronoun });
     onClose();
   };
   return (
@@ -152,7 +154,7 @@ function ProfileSheet({ me, toast, onClose }) {
         </div>
       </div>
       <label class="field">nome<input class="input" value={f.name} onInput={(e) => setF({ ...f, name: e.target.value })} /></label>
-      <label class="field">aniversário<input class="input" type="date" value={f.birthday} onInput={(e) => setF({ ...f, birthday: e.target.value })} /></label>
+      <label class="field">aniversário<DateInput value={f.birthday} onValue={(v) => setF({ ...f, birthday: v })} /></label>
       <div class="field">no app, falar de você como
         <div class="seg" style={{ '--n': 2 }}>
           {['ela', 'ele'].map((p) => <button key={p} class={f.pronoun === p ? 'on' : ''} onClick={() => setF({ ...f, pronoun: p })}>{p}</button>)}

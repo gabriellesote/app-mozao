@@ -2,6 +2,7 @@
 // pecinhas visuais reaproveitadas em todas as telas
 import { useEffect } from 'preact/hooks';
 import { IC } from './assets.js';
+import { maskDate } from './util.js';
 
 export const Pix = ({ src, w = 24, alt = '' }) => <img class="pix" src={src} width={w} alt={alt} aria-hidden={alt ? undefined : 'true'} />;
 
@@ -73,6 +74,12 @@ export function Sheet({ title, onClose, children }) {
     </div>
   );
 }
+
+// data digitada com as barras entrando sozinhas (dd/mm/aaaa)
+export const DateInput = ({ value, onValue, ...rest }) => (
+  <input class="input" type="text" inputMode="numeric" autocomplete="off" placeholder="dd/mm/aaaa" maxLength={10} {...rest}
+    value={value} onInput={(e) => { const v = maskDate(e.target.value); e.target.value = v; onValue(v); }} />
+);
 
 export const Switch = ({ on, onClick, label }) => (
   <button class={'switch' + (on ? ' on' : '')} role="switch" aria-checked={on ? 'true' : 'false'} aria-label={label} onClick={onClick}><span /></button>

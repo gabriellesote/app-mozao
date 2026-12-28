@@ -1,11 +1,12 @@
 // src/Entrada.jsx
 // boas-vindas, login, cadastro, conexão por código e apelidinhos
-import { useState, useEffect } from 'preact/hooks';
-import { Svg, Pix, Avatar, shrinkImage } from './ui.jsx';
+import { useState, useEffect, useRef } from 'preact/hooks';
+import { App as CapApp } from '@capacitor/app';
+import { Svg, Pix, Avatar, DateInput, shrinkImage } from './ui.jsx';
 import { IC } from './assets.js';
 import * as D from './data.js';
-import { share, copy } from './native.js';
-import { firstName } from './util.js';
+import { share, copy, isNative } from './native.js';
+import { firstName, parseDateBR, birthdayError } from './util.js';
 
 function Top({ onBack, label }) {
   return (
@@ -31,7 +32,7 @@ const HeartBig = ({ color = '#4A2C3A', w = 92 }) => <Svg n="heart" w={w} color={
 // ---------- sem conta ----------
 export function Auth() {
   const [step, setStep] = useState('welcome');
-  const [f, setF] = useState({ name: '', email: '', password: '', birthday: '', cycles: null, pronoun: '', photo: '' });
+  const [f, setF] = useState({ email: '', password: '' });
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const [info, setInfo] = useState('');
@@ -41,10 +42,6 @@ export function Auth() {
   const run = async (fn) => {
     setErr(''); setBusy(true);
     try { await fn(); } catch (e) { setErr(D.errMsg(e)); } finally { setBusy(false); }
-  };
-  const pickPhoto = async (e) => {
-    const file = e.target.files && e.target.files[0];
-    if (file) setF({ ...f, photo: await shrinkImage(file, 240, 0.8) });
   };
 
   if (step === 'welcome') return (
@@ -96,51 +93,121 @@ export function Auth() {
     </>
   );
 
-  // cadastro
-  const choice = (on) => ({ height: 46, borderRadius: 10, fontSize: 14, fontWeight: 600, border: on ? '2px solid var(--deep)' : '2px solid var(--alt)',
-    background: on ? 'var(--strong)' : '#fff', color: on ? '#fff' : 'var(--deep)' });
-  const submit = (e) => {
-    e.preventDefault();
-    if (!f.pronoun) return setErr('conta pra gente: “ele” ou “ela”?');
-    if (f.cycles === null) return setErr('responde se você tem ciclos menstruais (dá pra mudar depois)');
-    run(() => D.signUp(f));
+  return <SignUp onExit={() => go('welcome')} />;
+}
+
+// ---------- cadastro: uma coisa de cada vez ----------
+const STEPS = ['nome', 'email', 'senha', 'sobre', 'foto'];
+
+function SignUp({ onExit }) {
+  const [i, setI] = useState(0);
+  const [f, setF] = useState({ name: '', pronoun: '', email: '', password: '', confirm: '', birthday: '', cycles: null, photo: '' });
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+  const step = STEPS[i];
+  const put = (k, v) => { setErr(''); setF((o) => ({ ...o, [k]: v })); };
+  const set = (k) => (e) => put(k, e.target.value);
+  const goTo = (n) => { setErr(''); setI(n); };
+  const back = () => { if (busy) return; if (i > 0) goTo(i - 1); else onExit(); };
+
+  // botão voltar do Android volta um passo em vez de sair do app
+  const backRef = useRef(back);
+  backRef.current = back;
+  useEffect(() => {
+    if (!isNative) return;
+    const h = CapApp.addListener('backButton', () => backRef.current());
+    return () => { h.then((x) => x.remove()); };
+  }, []);
+
+  const pickPhoto = async (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    try { put('photo', await shrinkImage(file, 240, 0.8)); } catch (x) { setErr('não consegui abrir essa foto. Tenta outra'); }
   };
+
+  const problem = () => {
+    if (step === 'nome') return !f.name.trim() ? 'qual é o seu nome?' : !f.pronoun ? 'conta pra gente: “ela” ou “ele”?' : '';
+    if (step === 'email') return /^\S+@\S+\.\S+$/.test(f.email.trim()) ? '' : 'esse e-mail não parece certo';
+    if (step === 'senha') return f.password.length < 8 ? 'a senha precisa ter pelo menos 8 caracteres' : f.password !== f.confirm ? 'as duas senhas estão diferentes' : '';
+    if (step === 'sobre') return birthdayError(f.birthday) || (f.cycles === null ? 'responde se você tem ciclos menstruais (dá pra mudar depois)' : '');
+    return '';
+  };
+  const next = async (e) => {
+    e.preventDefault();
+    if (busy) return;
+    const p = problem();
+    if (p) return setErr(p);
+    if (i < STEPS.length - 1) return goTo(i + 1);
+    setErr(''); setBusy(true);
+    try { await D.signUp({ ...f, birthday: parseDateBR(f.birthday) || '' }); }
+    catch (x) {
+      if (/email/.test((x && x.code) || '')) setI(STEPS.indexOf('email')); // problema no e-mail: volta pro passo dele
+      setErr(D.errMsg(x));
+    } finally { setBusy(false); }
+  };
+
+  const choice = (on) => ({ height: 50, borderRadius: 10, fontSize: 15, fontWeight: 600, border: on ? '2px solid var(--deep)' : '2px solid var(--alt)',
+    background: on ? 'var(--strong)' : '#fff', color: on ? '#fff' : 'var(--deep)' });
+  const pair = (k, opts) => (
+    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0,1fr))', gap: 8 }}>
+      {opts.map(([v, l]) => <button key={l} type="button" style={choice(f[k] === v)} aria-pressed={f[k] === v} onClick={() => put(k, v)}>{l}</button>)}
+    </div>
+  );
+
   return (
     <>
-      <Top onBack={() => go('welcome')} label="passo 1 de 2" />
-      <form class="in wrap" style={{ padding: '24px 22px 40px', display: 'flex', flexDirection: 'column', gap: 14 }} onSubmit={submit}>
-        <Title>vamos te conhecer</Title>
-        <Lead>cada um tem a sua conta, depois a gente conecta as duas</Lead>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-          <label aria-label="Escolher foto de perfil" style={{ width: 76, height: 76, flex: 'none', borderRadius: '50%', border: '2px solid var(--alt)', background: 'var(--soft)',
-            display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', cursor: 'pointer' }}>
-            {f.photo ? <img src={f.photo} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : <Pix src={IC.camera} w={32} />}
-            <input type="file" accept="image/*" onChange={pickPhoto} style={{ display: 'none' }} />
-          </label>
-          <span style={{ fontSize: 13, fontWeight: 600, lineHeight: 1.4 }}>sua foto aparece pro outro no cutucão, nos recados e no calendário (opcional)</span>
-        </div>
-        <label class="field">seu nome<input class="input" value={f.name} onInput={set('name')} placeholder="ex: Gabrielle" autocomplete="name" required /></label>
-        <div class="field">como prefere ser chamado(a) no app?
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0,1fr))', gap: 8 }}>
-            <button type="button" style={choice(f.pronoun === 'ela')} aria-pressed={f.pronoun === 'ela'} onClick={() => setF({ ...f, pronoun: 'ela' })}>ela</button>
-            <button type="button" style={choice(f.pronoun === 'ele')} aria-pressed={f.pronoun === 'ele'} onClick={() => setF({ ...f, pronoun: 'ele' })}>ele</button>
-          </div>
-        </div>
-        <label class="field">e-mail<input class="input" type="email" value={f.email} onInput={set('email')} placeholder="seu@email.com" autocomplete="email" required /></label>
-        <label class="field">seu aniversário
-          <input class="input" type="date" value={f.birthday} onInput={set('birthday')} />
-          <span class="hint">fica marcado no calendário de vocês dois</span>
-        </label>
-        <div class="field">você tem ciclos menstruais?
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0,1fr))', gap: 8 }}>
-            <button type="button" style={choice(f.cycles === true)} aria-pressed={f.cycles === true} onClick={() => setF({ ...f, cycles: true })}>sim</button>
-            <button type="button" style={choice(f.cycles === false)} aria-pressed={f.cycles === false} onClick={() => setF({ ...f, cycles: false })}>não</button>
-          </div>
-          <span class="hint">se sim, o registro de menstruação aparece no seu calendário. Dá pra mudar depois.</span>
-        </div>
-        <label class="field">senha<input class="input" type="password" value={f.password} onInput={set('password')} placeholder="mínimo 8 caracteres" autocomplete="new-password" minLength={8} required /></label>
+      <Top onBack={back} label={'passo ' + (i + 1) + ' de ' + STEPS.length} />
+      <div class="wrap" aria-hidden="true" style={{ padding: '14px 22px 0', display: 'flex', gap: 6 }}>
+        {STEPS.map((s, n) => <span key={s} style={{ flex: 1, height: 8, borderRadius: 2, background: n <= i ? 'var(--strong)' : '#fff', transition: 'background .3s' }} />)}
+      </div>
+      <form key={step} class="in wrap" noValidate style={{ padding: '22px 22px 40px', display: 'flex', flexDirection: 'column', gap: 16 }} onSubmit={next}>
+        {step === 'nome' && (
+          <>
+            <Title>vamos te conhecer</Title>
+            <Lead>cada um tem a sua conta, depois a gente conecta as duas</Lead>
+            <label class="field">seu nome<input class="input" value={f.name} onInput={set('name')} placeholder="ex: Gabrielle" autocomplete="name" /></label>
+            <div class="field">como prefere ser chamado(a) no app?{pair('pronoun', [['ela', 'ela'], ['ele', 'ele']])}</div>
+          </>
+        )}
+        {step === 'email' && (
+          <>
+            <Title>qual é o seu e-mail?</Title>
+            <Lead>é com ele que você entra no app</Lead>
+            <label class="field">e-mail<input class="input" type="email" value={f.email} onInput={set('email')} placeholder="seu@email.com" autocomplete="email" autocapitalize="none" /></label>
+          </>
+        )}
+        {step === 'senha' && (
+          <>
+            <Title>cria uma senha</Title>
+            <label class="field">senha<input class="input" type="password" value={f.password} onInput={set('password')} placeholder="mínimo 8 caracteres" autocomplete="new-password" /></label>
+            <label class="field">repete a senha<input class="input" type="password" value={f.confirm} onInput={set('confirm')} placeholder="igualzinha à de cima" autocomplete="new-password" /></label>
+          </>
+        )}
+        {step === 'sobre' && (
+          <>
+            <Title>um pouquinho sobre você</Title>
+            <label class="field">seu aniversário (opcional)
+              <DateInput value={f.birthday} onValue={(v) => put('birthday', v)} />
+              <span class="hint">fica marcado no calendário de vocês dois</span>
+            </label>
+            <div class="field">você tem ciclos menstruais?{pair('cycles', [[true, 'sim'], [false, 'não']])}
+              <span class="hint">se sim, o registro de menstruação aparece no seu calendário. Dá pra mudar depois.</span>
+            </div>
+          </>
+        )}
+        {step === 'foto' && (
+          <>
+            <Title>quer colocar uma foto?</Title>
+            <Lead>ela aparece pro outro no cutucão, nos recados e no calendário. Dá pra deixar pra depois.</Lead>
+            <label aria-label="Escolher foto de perfil" style={{ width: 150, height: 150, alignSelf: 'center', margin: '8px 0', borderRadius: '50%', border: '3px solid var(--alt)', background: 'var(--soft)',
+              display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', cursor: 'pointer' }}>
+              {f.photo ? <img src={f.photo} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : <Pix src={IC.camera} w={60} />}
+              <input type="file" accept="image/*" onChange={pickPhoto} style={{ display: 'none' }} />
+            </label>
+          </>
+        )}
         {err && <div class="err" role="alert">{err}</div>}
-        <button class="btn" style={{ marginTop: 6 }} disabled={busy}>{busy ? 'criando…' : 'criar conta'}</button>
+        <button class="btn" disabled={busy}>{busy ? 'criando…' : step === 'foto' ? (f.photo ? 'criar conta' : 'criar conta sem foto') : 'continuar'}</button>
       </form>
     </>
   );
@@ -176,7 +243,7 @@ export function Connect({ me }) {
 
   if (step === 'digitar') return (
     <>
-      <Top onBack={() => setStep('choose')} label="passo 2 de 2" />
+      <Top onBack={() => setStep('choose')} label="falta só conectar" />
       <form class="in wrap" style={{ padding: '24px 22px 40px', display: 'flex', flexDirection: 'column', gap: 16 }} onSubmit={join}>
         <Title>digita o código que você recebeu</Title>
         <label class="field">código de convite
@@ -201,7 +268,7 @@ export function Connect({ me }) {
 
   return (
     <>
-      <Top label="passo 2 de 2" />
+      <Top label="falta só conectar" />
       <Page>
         <Title>agora, conecta com o seu amor</Title>
         <Lead>um de vocês cria o cantinho e manda o código. O outro só digita.</Lead>
@@ -237,7 +304,7 @@ export function Waiting({ me, couple }) {
   const msg = 'Vem pro nosso cantinho no Ganka! Abre o app, toca em “tenho um código” e digita: ' + D.showCode(code);
   return (
     <>
-      <Top label="passo 2 de 2" />
+      <Top label="falta só conectar" />
       <Page>
         <Title>seu código do cantinho</Title>
         <Lead>manda pro seu amor. Vale por 24 horas e só funciona uma vez.</Lead>

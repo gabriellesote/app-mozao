@@ -17,6 +17,28 @@ export function addDays(k, n) {
   d.setDate(d.getDate() + n);
   return dkey(d);
 }
+// data digitada: "22122002" vira "22/12/2002"
+export function maskDate(s) {
+  const n = (s || '').replace(/\D/g, '').slice(0, 8);
+  return [n.slice(0, 2), n.slice(2, 4), n.slice(4)].filter(Boolean).join('/');
+}
+// "22/12/2002" vira "2002-12-22"; devolve null se a data não existe
+export function parseDateBR(s) {
+  const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(s || '');
+  if (!m) return null;
+  const [d, mo, y] = [+m[1], +m[2], +m[3]];
+  const dt = new Date(y, mo - 1, d);
+  if (y < 1900 || dt.getFullYear() !== y || dt.getMonth() !== mo - 1 || dt.getDate() !== d) return null;
+  return dkey(dt);
+}
+export const dateBR = (k) => (k ? k.split('-').reverse().join('/') : '');
+// aniversário é opcional: vazio vale, mas data inventada ou no futuro não
+export function birthdayError(text) {
+  if (!text) return '';
+  const k = parseDateBR(text);
+  if (!k) return 'confere a data: dia, mês e ano, tipo 22/12/2002';
+  return k > dkey() ? 'essa data ainda não chegou' : '';
+}
 export function fmtShort(k) {
   const d = parseKey(k);
   return d.getDate() + ' ' + MON3[d.getMonth()];

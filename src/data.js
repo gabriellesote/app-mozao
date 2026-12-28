@@ -8,7 +8,7 @@ import {
 } from 'firebase/auth';
 import {
   initializeFirestore, persistentLocalCache, persistentMultipleTabManager, memoryLocalCache, connectFirestoreEmulator,
-  doc, collection, getDoc, setDoc, updateDoc, addDoc, deleteDoc, onSnapshot, runTransaction, writeBatch,
+  doc, collection, getDoc, getDocFromServer, enableNetwork, disableNetwork, setDoc, updateDoc, addDoc, deleteDoc, onSnapshot, runTransaction, writeBatch,
   serverTimestamp, Timestamp, increment, deleteField, query, orderBy, limit
 } from 'firebase/firestore';
 import cfg from './firebase-config.js';
@@ -165,6 +165,18 @@ const cdoc = () => doc(db, 'couples', CID);
 
 export function watchCouple(id, cb, onErr) {
   return onSnapshot(doc(db, 'couples', id), (s) => cb(s.exists() ? { id, ...s.data() } : null), onErr);
+}
+// pergunta direto pro servidor, sem depender do aviso em tempo real
+export async function fetchCouple(id) {
+  const s = await getDocFromServer(doc(db, 'couples', id));
+  return s.exists() ? { id, ...s.data() } : null;
+}
+// o Android congela o app em segundo plano e a conexão pode voltar morta: abre outra na hora
+let reconnecting = null;
+export function reconnect() {
+  if (!configured) return Promise.resolve();
+  if (!reconnecting) reconnecting = disableNetwork(db).catch(() => {}).then(() => enableNetwork(db)).catch(() => {}).then(() => { reconnecting = null; });
+  return reconnecting;
 }
 // patch com caminhos tipo "places.abc": {...}
 export const patchCouple = (patch) => updateDoc(cdoc(), patch);

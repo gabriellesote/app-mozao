@@ -1,4 +1,10 @@
 /* src/styles.css */
+/* Jersey 10 (licença OFL): pixelada, mas com 2/Z, 5/S e 8/B bem diferentes.
+   Ela é estreitinha, então size-adjust aumenta tudo sem mexer nos tamanhos das telas. */
+@font-face {
+  font-family: 'Jersey 10'; font-style: normal; font-weight: 100 900; font-display: block; size-adjust: 124%;
+  src: url('@fontsource/jersey-10/files/jersey-10-latin-400-normal.woff2') format('woff2');
+}
 :root {
   --accent: #EA8EAB; --strong: #9E3A63; --deep: #4A2C3A; --soft: #FFE4EC; --bg: #FFF3F7; --alt: #F6C3D2;
   --card: #FFF7FA; --muted: #6F6875;
@@ -7,7 +13,7 @@
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body, #app { margin: 0; height: 100%; }
 body {
-  font-family: 'Pixelify Sans', monospace; color: var(--deep); overscroll-behavior: none;
+  font-family: 'Jersey 10', monospace; color: var(--deep); overscroll-behavior: none;
   background: linear-gradient(180deg, var(--alt) 0%, var(--soft) 45%, var(--bg) 100%) fixed;
   -webkit-user-select: none; user-select: none;
 }
@@ -16,8 +22,8 @@ button, input, textarea, select { font-family: inherit; color: inherit; }
 button { cursor: pointer; }
 button:disabled { opacity: .55; cursor: default; }
 a { color: inherit; }
-.h { font-family: 'Pixelify Sans', monospace; letter-spacing: .01em; }
-.hand { font-family: 'Caveat', 'Pixelify Sans', cursive; }
+.h { font-family: 'Jersey 10', monospace; letter-spacing: .01em; }
+.hand { font-family: 'Caveat', 'Jersey 10', cursive; }
 img.pix { display: block; image-rendering: pixelated; height: auto; }
 
 .screen { position: fixed; inset: 0; display: flex; flex-direction: column; overflow: hidden; }
@@ -83,6 +89,9 @@ textarea.input { height: auto; padding: 12px 14px; resize: none; line-height: 1.
   padding: 20px 18px calc(22px + var(--safe-bottom)); display: flex; flex-direction: column; gap: 14px; animation: up .3s cubic-bezier(.2,.7,.3,1); }
 .toast { position: fixed; left: 50%; top: calc(14px + var(--safe-top)); transform: translateX(-50%); z-index: 60; background: var(--deep); color: #fff;
   padding: 12px 16px; border-radius: 10px; font-size: 14px; font-weight: 600; max-width: 92vw; box-shadow: 0 10px 24px rgba(0,0,0,.25); animation: drop .3s ease; }
+
+/* digitando: abre espaço embaixo pra tela rolar e o campo ficar acima do teclado (ver keyboard.js) */
+html.typing .scroll, html.typing .sheet { padding-bottom: 55vh; }
 
 @keyframes fade { from { opacity: 0 } to { opacity: 1 } }
 @keyframes up { from { transform: translateY(40px); opacity: 0 } to { transform: none; opacity: 1 } }

@@ -61,6 +61,36 @@ export default function App() {
     return () => { u1(); u2(); u3(); };
   }, [cid]);
 
+  // voltou pro app depois de um tempo fora: refaz a conexão com o servidor
+  useEffect(() => {
+    let hiddenAt = 0;
+    const onVis = () => {
+      if (document.hidden) { hiddenAt = Date.now(); return; }
+      if (hiddenAt && Date.now() - hiddenAt > 5000) D.reconnect();
+      hiddenAt = 0;
+    };
+    document.addEventListener('visibilitychange', onVis);
+    return () => document.removeEventListener('visibilitychange', onVis);
+  }, []);
+
+  // esperando o outro digitar o código: além do aviso em tempo real, confere a cada 3 segundos
+  const alone = !!(cid && couple && (couple.members || []).length < 2);
+  useEffect(() => {
+    if (!alone) return;
+    let live = true, t;
+    const check = async () => {
+      if (!document.hidden) {
+        try {
+          const c = await Promise.race([D.fetchCouple(cid), new Promise((_, no) => setTimeout(() => no(new Error('timeout')), 6000))]);
+          if (live && c && (c.members || []).length > 1) { setCouple(c); return; }
+        } catch (e) { if (live) await D.reconnect(); }
+      }
+      if (live) t = setTimeout(check, 3000);
+    };
+    t = setTimeout(check, 3000);
+    return () => { live = false; clearTimeout(t); };
+  }, [alone, cid]);
+
   const pId = couple && couple.members ? couple.members.find((m) => m !== (me && me.id)) : null;
   useEffect(() => {
     if (!pId) { setPartner(null); return; }
