@@ -7,6 +7,7 @@ import * as D from '../data.js';
 import { MONTHS, MON3, WEEK, pad, dkey, parseKey, addDays, fmtShort } from '../util.js';
 import { questionFor } from '../seed.js';
 import { Px, iconOf } from '../regicons.jsx';
+import { Remedios, medLabel } from '../remedios.jsx';
 
 // dia escolhido, compartilhado entre calendário e registro
 let SEL = null; // { k: dia, on: quando escolheu }: virou o dia, volta pra hoje
@@ -75,7 +76,7 @@ export function Calendario({ ctx }) {
   // o dia de cada um, um assunto por linha: humor, corpo, ciclo, libido e remédios
   const summarize = (who) => {
     const L = (logs[sel] || {})[who] || {}, meds = (couple.meds || {})[who] || {};
-    const took = Object.keys(L.meds || {}).filter((k) => L.meds[k] && meds[k]).map((k) => meds[k].name).concat(L.occ || []);
+    const took = Object.entries(L.meds || {}).filter(([k, v]) => v && (typeof v === 'string' || meds[k])).map(([k, v]) => (typeof v === 'string' ? v : medLabel(meds[k]))).concat(L.occ || []);
     return [['humor', L.humor], ['corpo', L.sint], ['ciclo', [...(L.fluxo ? ['fluxo ' + L.fluxo] : []), ...(L.sec || [])]], ['libido', L.libido ? [L.libido] : []], ['nós dois', L.sexo], ['remédios', took]]
       .filter(([, l]) => l && l.length);
   };
@@ -206,7 +207,6 @@ export function Registro({ ctx }) {
   const setSel = (k) => { SEL = { k, on: dkey() }; setSelS(k); };
   const [cat, setCatS] = useState(list.some(([id]) => id === CAT) ? CAT : 'humor');
   const setCat = (c) => { CAT = c; setCatS(c); };
-  const [med, setMed] = useState('');
   const sd = parseKey(sel);
   const day = (couple.logs || {})[sel] || {};
   const L = day[myId] || {}, done = filled(day, myId);
@@ -239,15 +239,6 @@ export function Registro({ ctx }) {
     );
   };
 
-  const myMeds = Object.entries((couple.meds || {})[myId] || {});
-  const occ = (couple.occ || {})[myId] || ['dipirona', 'ibuprofeno', 'antialérgico'];
-  const addMed = async (fixed) => {
-    const v = med.trim(); if (!v) return;
-    if (fixed) await D.patchCouple({ ['meds.' + myId + '.' + D.newKey()]: { name: v, info: 'todo dia' } });
-    else await D.patchCouple({ ['occ.' + myId]: occ.includes(v) ? occ : [...occ, v], ['logs.' + sel + '.' + myId + '.occ']: [...((day[myId] || {}).occ || []).filter((x) => x !== v), v] });
-    setMed('');
-  };
-
   return (
     <>
       <div class="card-flat" style={{ padding: '3px 6px 5px', display: 'flex', flexDirection: 'column', gap: 2 }}>
@@ -274,42 +265,7 @@ export function Registro({ ctx }) {
       {cat === 'corpo' && section('sintomas', 'o corpo hoje', 'sint', me.cycles ? REG.sint.concat(REG.sintC) : REG.sint)}
       {cat === 'ciclo' && [section('menstruação', 'fluxo de hoje', 'fluxo', REG.fluxo, true), section('secreção vaginal', 'opcional', 'sec', REG.sec)]}
       {cat === 'nos' && [section('sexo e intimidade', 'vale pros dois', 'sexo', REG.sexo, false, 'casal'), section('sua libido', 'escolha uma', 'libido', REG.libido, true)]}
-      {cat === 'remedios' && (
-        <div class="card" style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 10 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
-            <span class="h" style={{ fontSize: 16, fontWeight: 700 }}>remédios</span>
-            <span style={{ fontSize: 11, fontWeight: 500 }}>um toque e pronto</span>
-          </div>
-          {myMeds.map(([id, m]) => {
-            const on = !!(L.meds || {})[id];
-            return (
-              <div key={id} style={{ display: 'flex', alignItems: 'center', gap: 12, background: 'rgba(255,255,255,.8)', borderRadius: 10, padding: '10px 10px 10px 14px' }}>
-                <span class="tile" style={{ width: 36, height: 36 }}><Pix src={IC.pill} w={22} /></span>
-                <span style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 1, minWidth: 0 }}>
-                  <span style={{ fontSize: 14, fontWeight: 600 }}>{m.name}</span>
-                  <span style={{ fontSize: 11.5, fontWeight: 500 }}>{m.info}</span>
-                </span>
-                <button aria-pressed={on ? 'true' : 'false'} onClick={() => setField('meds.' + id, !on)}
-                  style={{ height: 38, padding: '0 14px', borderRadius: 99, fontSize: 13, fontWeight: 600, ...(on ? { border: 'none', background: 'var(--strong)', color: '#fff' } : { border: '1px solid var(--strong)', background: 'transparent', color: 'var(--deep)' }) }}>{on ? 'tomei' : 'marcar'}</button>
-                <button class="icon-btn" style={{ width: 36, height: 36 }} aria-label={'Tirar ' + m.name + ' da lista'} onClick={() => D.patchCouple({ ['meds.' + myId + '.' + id]: D.delField() })}><Svg n="x" w={10} /></button>
-              </div>
-            );
-          })}
-          {!myMeds.length && <span style={{ fontSize: 13, fontWeight: 500 }}>nenhum remédio fixo ainda. Adicione abaixo os que você toma todo dia.</span>}
-          <span style={{ fontSize: 12, fontWeight: 600, marginTop: 2 }}>de vez em quando</span>
-          <div class="chips">
-            {occ.map((lab) => {
-              const on = (L.occ || []).includes(lab);
-              return <button key={lab} class={'chip' + (on ? ' on' : '')} aria-pressed={on ? 'true' : 'false'} onClick={() => { const c = (L.occ || []).filter((x) => x !== lab); if (!on) c.push(lab); setField('occ', c); }}>{lab}</button>;
-            })}
-          </div>
-          <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end' }}>
-            <label class="field" style={{ flex: 1, fontSize: 12 }}>outro remédio<input class="input" style={{ height: 44 }} value={med} onInput={(e) => setMed(e.target.value)} placeholder="nome e dose" /></label>
-            <button class="btn sm flat" style={{ padding: '0 12px', fontSize: 12.5 }} onClick={() => addMed(true)} disabled={!med.trim()}>todo dia</button>
-            <button class="btn-ghost sm" style={{ padding: '0 12px', fontSize: 12.5 }} onClick={() => addMed(false)} disabled={!med.trim()}>só hoje</button>
-          </div>
-        </div>
-      )}
+      {cat === 'remedios' && <Remedios couple={couple} myId={myId} sel={sel} day={day} />}
       <button class="btn sm" onClick={back}>pronto</button>
     </>
   );

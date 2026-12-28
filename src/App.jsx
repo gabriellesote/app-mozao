@@ -134,6 +134,7 @@ export default function App() {
   }, [love, couple, pId, me && me.id]);
 
   // agenda notificações locais: lembretes pra mim e as do dia
+  const [again, setAgain] = useState(0); // mudou a permissão: agenda tudo de novo
   useEffect(() => {
     if (!isNative || !me || !couple || !pId) return;
     const rems = Object.entries(couple.rems || {}).filter(([, r]) => r.to === me.id && !r.done).map(([id, r]) => {
@@ -141,7 +142,7 @@ export default function App() {
       return { key: id, title: 'lembrete' + (r.from === me.id ? '' : ' de ' + pNick), body: r.text, at: new Date(y, m - 1, d, hh, mm).getTime() };
     });
     replaceScheduled('rems', rems);
-  }, [couple && couple.rems, pId, pNick]);
+  }, [couple && couple.rems, pId, pNick, again]);
   useEffect(() => {
     if (!isNative || !me || !pId) return;
     const texts = {
@@ -154,7 +155,7 @@ export default function App() {
       return { key: s.id, title: texts[s.id][0], body: texts[s.id][1], repeats: true, hour: hh, minute: mm, silent: s.id === 'madrugada' };
     });
     askNotifPermission().then(() => replaceScheduled('daily', list));
-  }, [me && JSON.stringify(me.notif), pId, pNick]);
+  }, [me && JSON.stringify(me.notif), pId, pNick, again]);
 
   const startUpdate = async () => {
     if (!upd) return;
@@ -178,7 +179,7 @@ export default function App() {
   else if (!partner) body = <Loading />;
   else if (!celebrated && !localStorage.getItem('ganka-welcomed-' + me.id)) body = <Celebrate me={me} partner={partner} onDone={() => { localStorage.setItem('ganka-welcomed-' + me.id, '1'); setCelebrated(true); }} />;
   else body = <Main me={me} partner={partner} couple={couple} love={love} photos={photos} toast={toast}
-    update={upd ? { version: upd.version, open: () => setUpdOpen(true) } : null} checkNow={() => checkNow(true)} />;
+    update={upd ? { version: upd.version, open: () => setUpdOpen(true) } : null} checkNow={() => checkNow(true)} reschedule={() => setAgain((n) => n + 1)} />;
 
   return (
     <>

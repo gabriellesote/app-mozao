@@ -66,7 +66,7 @@ export function Sky() {
 }
 
 export function Sheet({ title, onClose, children }) {
-  const closeRef = useRef(onClose);
+  const closeRef = useRef(onClose), bg = useRef(false); // bg: o toque começou no fundo escuro
   closeRef.current = onClose;
   useEffect(() => {
     const k = (e) => e.key === 'Escape' && closeRef.current();
@@ -74,7 +74,7 @@ export function Sheet({ title, onClose, children }) {
     return () => window.removeEventListener('keydown', k);
   }, []);
   return (
-    <div class="sheet-bg" onClick={(e) => e.target === e.currentTarget && onClose()}>
+    <div class="sheet-bg" onPointerDown={(e) => { bg.current = e.target === e.currentTarget; }} onClick={(e) => e.target === e.currentTarget && bg.current && onClose()}>
       <div class="sheet" role="dialog" aria-modal="true" aria-label={title}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
           <span class="h" style={{ fontSize: 20, fontWeight: 700 }}>{title}</span>

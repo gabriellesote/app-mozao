@@ -15,7 +15,7 @@ const TABS = ['home', 'nos', 'interagir', 'calendario', 'perfil'];
 const SCREENS = { home: Home, nos: Nos, interagir: Interagir, conquistas: Conquistas, juntos: Juntos, cartas: Cartas, vales: Vales, calendario: Calendario,
   registro: Registro, lembretes: Lembretes, pergunta: Pergunta, roleta: Roleta, album: Album, lembrei: Lembrei, perfil: Perfil, aparencia: Aparencia, avisos: Avisos };
 
-export default function Main({ me, partner, couple, love, photos, toast, update, checkNow }) {
+export default function Main({ me, partner, couple, love, photos, toast, update, checkNow, reschedule }) {
   const [stack, setStack] = useState(['home']);
   const scrollRef = useRef();
   const pos = useRef({}); // onde cada tela estava rolada, pra voltar no mesmo lugar
@@ -45,7 +45,7 @@ export default function Main({ me, partner, couple, love, photos, toast, update,
   const pName = firstName(partner && partner.name) || 'seu amor';
   const myName = firstName(me.name);
   const ctx = {
-    me, partner, couple, love, photos, toast, nav, back, update, checkNow,
+    me, partner, couple, love, photos, toast, nav, back, update, checkNow, reschedule,
     myId: me.id, pId: partner ? partner.id : null,
     pName, myName,
     pNick: nickOf(me) || pName, // como EU chamo o outro

@@ -8,7 +8,7 @@ import { PALS } from '../theme.js';
 import * as D from '../data.js';
 import { fmtLong, dateBR, parseDateBR, birthdayError, nickOf } from '../util.js';
 import { runningVersion } from '../updater.js';
-import { isNative } from '../native.js';
+import { isNative, notifStatus, askNotifPermission, openExactSetting, testNotif } from '../native.js';
 import { keyboardOn, setKeyboardOn } from '../Teclado.jsx';
 import { Px } from '../regicons.jsx';
 
@@ -118,8 +118,30 @@ export function Aparencia({ ctx }) {
 
 export function Avisos({ ctx }) {
   const notif = ctx.me.notif || {};
+  const [st, setSt] = useState(null); // { on, exact }
+  const look = async () => { const s = await notifStatus(); setSt((o) => { if (s && o && (s.on !== o.on || s.exact !== o.exact)) ctx.reschedule(); return s; }); };
+  useEffect(() => { look(); const f = () => { if (!document.hidden) look(); }; document.addEventListener('visibilitychange', f); return () => document.removeEventListener('visibilitychange', f); }, []);
+  const allow = async () => { if (!(await askNotifPermission())) ctx.toast('abre as Configurações do celular, Apps, Ganka, Notificações, e liga lá'); look(); };
+  const test = async () => ctx.toast((await testNotif()) ? 'sai do app agora: ela chega em 5 segundos' : 'o celular está bloqueando. Liga em Configurações, Apps, Ganka, Notificações');
   const setNotif = (id, patch) => D.updateMe({ ['notif.' + id]: { ...(notif[id] || {}), ...patch } });
   return (
+    <>
+    {st && (
+      <div class="card-flat" style={{ padding: '2px 14px' }}>
+        <div class="row">
+          <span class="tile"><Pix src={IC.bell} w={24} /></span>
+          <span class="tx"><b>{st.on ? 'o celular deixa o Ganka avisar' : 'o celular está bloqueando os avisos'}</b><span>{st.on ? 'manda uma de teste pra conferir' : 'sem isso nenhuma notificação aparece'}</span></span>
+          <button class="btn-ghost sm" style={{ padding: '0 12px' }} onClick={st.on ? test : allow}>{st.on ? 'testar' : 'liberar'}</button>
+        </div>
+        {st.on && !st.exact && (
+          <div class="row">
+            <span class="tile"><Pix src={IC.sunrise} w={24} /></span>
+            <span class="tx"><b>podem chegar atrasadas</b><span>libera “alarmes e lembretes” pra chegarem na hora certa</span></span>
+            <button class="btn-ghost sm" style={{ padding: '0 12px' }} onClick={openExactSetting}>liberar</button>
+          </div>
+        )}
+      </div>
+    )}
     <div class="card-flat" style={{ padding: '14px 14px 4px', display: 'flex', flexDirection: 'column' }}>
       <span style={{ fontSize: 13, margin: '0 0 8px' }}>toque no horário pra mudar. Cada uma chega uma vez por dia.</span>
       {!isNative && <span class="hint" style={{ marginBottom: 6 }}>(no navegador as notificações não aparecem, só no celular)</span>}
@@ -138,6 +160,8 @@ export function Avisos({ ctx }) {
           );
         })}
     </div>
+    <span class="hint" style={{ textAlign: 'center' }}>recadinhos, cutucões, cartas e vales de {ctx.pNick} por enquanto só avisam com o Ganka aberto ou recém-minimizado</span>
+    </>
   );
 }
 

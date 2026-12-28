@@ -68,6 +68,8 @@ const G = {
   explosaoE: ['.....B.....', '.B...B...B.', '..B..y..B..', '....yyy....', '...yywyy...', 'BB.ywwwy.BB', '...yywyy...', '....yyy....', '..B..y..B..', '.B...B...B.', '.....B.....'],
   // de uma cor só, pro menu
   duo: ['.cc.cc......', 'ccccccc.....', 'ccccccc.....', '.ccccc......', '..ccc.cc.cc.', '...c.ccccccc', '.....ccccccc', '......ccccc.', '.......ccc..', '........c...'],
+  olho: ['...ccccc...', '..c.....c..', '.c..ccc..c.', 'c...ccc...c', '.c..ccc..c.', '..c.....c..', '...ccccc...'],
+  olhofechado: ['c.........c', '.c.......c.', '..cc...cc..', '.c..ccc..c.', '...c.c.c...', '..c..c..c..'],
   teclado: ['ccccccccccc', 'c.........c', 'c.c.c.c.c.c', 'c.........c', 'c.c.c.c.c.c', 'c.........c', 'c..ccccc..c', 'c.........c', 'ccccccccccc']
 };
 

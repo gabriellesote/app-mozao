@@ -1,9 +1,10 @@
 // src/Entrada.jsx
 // boas-vindas, login, cadastro, conexão por código e apelidinhos
-import { useState, useEffect } from 'preact/hooks';
+import { useState, useEffect, useRef } from 'preact/hooks';
 import { Svg, Pix, Avatar, DateInput } from './ui.jsx';
 import { EscolheBicho, bichoDe } from './bichos.jsx';
 import { applyPalette, palFor } from './theme.js';
+import { Px } from './regicons.jsx';
 import { IC } from './assets.js';
 import * as D from './data.js';
 import { share, copy, useBack, leaveApp } from './native.js';
@@ -29,6 +30,22 @@ const Page = ({ children, center }) => (
 const Title = ({ children }) => <h1 class="h" style={{ margin: 0, fontSize: 30, fontWeight: 700, lineHeight: 1.1 }}>{children}</h1>;
 const Lead = ({ children }) => <p style={{ margin: '-4px 0 4px', fontSize: 14, fontWeight: 600, lineHeight: 1.45 }}>{children}</p>;
 const HeartBig = ({ color = 'var(--deep)', w = 92 }) => <Svg n="heart" w={w} color={color} />;
+
+// senha com o olhinho pra conferir o que digitou. data-celular: mesmo à mostra, usa o teclado do celular
+function Senha(props) {
+  const [show, setShow] = useState(false), ref = useRef();
+  const flip = () => {
+    const el = ref.current, at = el.selectionStart, on = document.activeElement === el;
+    setShow(!show);
+    if (on) setTimeout(() => { el.focus(); el.setSelectionRange(at, at); }, 0); // trocar o tipo joga o cursor pro começo
+  };
+  return (
+    <span style={{ position: 'relative', display: 'block' }}>
+      <input class="input" ref={ref} data-celular="" type={show ? 'text' : 'password'} autocapitalize="none" autocorrect="off" spellcheck={false} style={{ paddingRight: 54 }} {...props} />
+      <button type="button" class="olho" aria-label={show ? 'Esconder senha' : 'Mostrar senha'} aria-pressed={show ? 'true' : 'false'} onMouseDown={(e) => e.preventDefault()} onClick={(e) => { e.preventDefault(); flip(); }}><Px n={show ? 'olhofechado' : 'olho'} w={24} /></button>
+    </span>
+  );
+}
 
 // ---------- sem conta ----------
 export function Auth() {
@@ -72,7 +89,7 @@ export function Auth() {
         <Title>que bom te ver de novo</Title>
         <Lead>entra pra ver o que te espera hoje</Lead>
         <label class="field">e-mail<input class="input" type="email" autocomplete="email" value={f.email} onInput={set('email')} placeholder="seu@email.com" required /></label>
-        <label class="field">senha<input class="input" type="password" autocomplete="current-password" value={f.password} onInput={set('password')} placeholder="••••••••" required /></label>
+        <label class="field">senha<Senha autocomplete="current-password" value={f.password} onInput={set('password')} placeholder="••••••••" required /></label>
         <button type="button" class="link" style={{ alignSelf: 'flex-end' }} onClick={() => go('reset')}>esqueci a senha</button>
         {err && <div class="err" role="alert">{err}</div>}
         <button class="btn" disabled={busy}>{busy ? 'entrando…' : 'entrar'}</button>
@@ -169,8 +186,8 @@ function SignUp({ onExit }) {
         {step === 'senha' && (
           <>
             <Title>cria uma senha</Title>
-            <label class="field">senha<input class="input" type="password" value={f.password} onInput={set('password')} placeholder="mínimo 8 caracteres" autocomplete="new-password" /></label>
-            <label class="field">repete a senha<input class="input" type="password" value={f.confirm} onInput={set('confirm')} placeholder="igualzinha à de cima" autocomplete="new-password" /></label>
+            <label class="field">senha<Senha value={f.password} onInput={set('password')} placeholder="mínimo 8 caracteres" autocomplete="new-password" /></label>
+            <label class="field">repete a senha<Senha value={f.confirm} onInput={set('confirm')} placeholder="igualzinha à de cima" autocomplete="new-password" /></label>
           </>
         )}
         {step === 'sobre' && (

@@ -65,25 +65,27 @@ export function keepInputVisible(force = false) {
   if (window.visualViewport) window.visualViewport.addEventListener('resize', phone);
 }
 
+// (nada de clientLeft/clientWidth em <input>: conforme a versão do Chrome eles contam ou não a margem de dentro)
+// onde o cursor está dentro do campo: copia o texto numa folha invisível igualzinha e mede
+let sheet = null;
+const LOOK = ['fontFamily', 'fontSize', 'fontWeight', 'letterSpacing', 'textTransform', 'textAlign', 'lineHeight', 'paddingLeft', 'paddingRight', 'paddingTop', 'overflowWrap'];
+export function caretAt(el) {
+  const cs = getComputedStyle(el), area = el.tagName === 'TEXTAREA', at = el.selectionEnd;
+  if (!sheet) { sheet = document.createElement('div'); sheet.setAttribute('aria-hidden', 'true'); document.body.appendChild(sheet); }
+  for (const p of LOOK) sheet.style[p] = cs[p];
+  Object.assign(sheet.style, { position: 'fixed', left: '-9999px', top: '0', visibility: 'hidden', pointerEvents: 'none', width: (area ? el.clientWidth : el.offsetWidth) + 'px', boxSizing: 'border-box', whiteSpace: area ? 'pre-wrap' : 'pre' });
+  const mark = document.createElement('span');
+  mark.textContent = '\u200b';
+  sheet.replaceChildren(el.value.slice(0, at), mark, el.value.slice(at));
+  return { x: mark.offsetLeft, y: mark.offsetTop, h: mark.offsetHeight, area, bx: parseFloat(cs.borderLeftWidth), by: parseFloat(cs.borderTopWidth), pl: parseFloat(cs.paddingLeft), pr: parseFloat(cs.paddingRight) };
+}
 // letra nova (ou cursor) que caiu fora da parte visível do campo: rola o campo até ela
 export function showCaret(el) {
-  const cs = getComputedStyle(el), before = el.value.slice(0, el.selectionEnd);
-  if (el.tagName !== 'TEXTAREA') {
-    const c = (showCaret.c = showCaret.c || document.createElement('canvas').getContext('2d'));
-    c.font = cs.fontWeight + ' ' + cs.fontSize + ' ' + cs.fontFamily;
-    const x = c.measureText(before).width, w = el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
-    if (before.length === el.value.length) el.scrollLeft = el.scrollWidth;
-    else if (x > el.scrollLeft + w - 6) el.scrollLeft = x - w + 20;
-    else if (x < el.scrollLeft) el.scrollLeft = Math.max(0, x - 20);
-    return;
-  }
-  const m = document.createElement('div');
-  for (const k of ['fontFamily', 'fontSize', 'fontWeight', 'lineHeight', 'paddingLeft', 'paddingRight', 'paddingTop', 'overflowWrap']) m.style[k] = cs[k];
-  Object.assign(m.style, { position: 'fixed', left: '-9999px', top: 0, width: el.clientWidth + 'px', boxSizing: 'border-box', whiteSpace: 'pre-wrap' });
-  m.textContent = before + '\u200b';
-  document.body.appendChild(m);
-  const y = m.offsetHeight, line = parseFloat(cs.lineHeight) || 20;
-  m.remove();
-  if (y + 8 > el.scrollTop + el.clientHeight) el.scrollTop = y + 12 - el.clientHeight;
-  else if (y - line < el.scrollTop) el.scrollTop = Math.max(0, y - line - 12);
+  const c = caretAt(el);
+  if (!c.area) {
+    const x = c.x - c.pl, w = el.offsetWidth - 2 * c.bx - c.pl - c.pr; // só a parte que mostra texto
+    if (x > el.scrollLeft + w) el.scrollLeft = x - w + 10;
+    else if (x < el.scrollLeft) el.scrollLeft = Math.max(0, x - 30);
+  } else if (c.y + c.h + 8 > el.scrollTop + el.clientHeight) el.scrollTop = c.y + c.h + 12 - el.clientHeight;
+  else if (c.y < el.scrollTop) el.scrollTop = Math.max(0, c.y - 12);
 }

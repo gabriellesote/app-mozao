@@ -77,6 +77,20 @@ export function nid(s) {
   for (let i = 0; i < s.length; i++) h = (Math.imul(31, h) + s.charCodeAt(i)) | 0;
   return Math.abs(h) % 2000000000;
 }
+// como estão os avisos neste celular: permissão e horário certinho (o Android 14 nasce com ele desligado)
+export async function notifStatus() {
+  if (!isNative) return null;
+  let on = false, exact = true;
+  try { on = (await LocalNotifications.checkPermissions()).display === 'granted'; permOk = on; } catch (e) {}
+  try { exact = (await LocalNotifications.checkExactNotificationSetting()).exact_alarm === 'granted'; } catch (e) {}
+  return { on, exact };
+}
+export async function openExactSetting() { try { await LocalNotifications.changeExactNotificationSetting(); } catch (e) {} }
+// daqui a 5 segundos, pra dar tempo de sair do app e ver chegando
+export async function testNotif() {
+  if (!(await askNotifPermission())) return false;
+  try { await LocalNotifications.schedule({ notifications: [{ id: 77, title: 'oi, sou eu, o Ganka', body: 'as notificações estão funcionando neste celular', smallIcon: 'ic_stat_heart', schedule: { at: new Date(Date.now() + 5000), allowWhileIdle: true } }] }); return true; } catch (e) { return false; }
+}
 export async function notifyNow(title, body, key) {
   if (!(await canNotify())) return;
   try { await LocalNotifications.schedule({ notifications: [{ id: nid(key || title + body + Date.now()), title, body, smallIcon: 'ic_stat_heart' }] }); } catch (e) {}
