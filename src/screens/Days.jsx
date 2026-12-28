@@ -89,7 +89,8 @@ export function Calendario({ ctx }) {
   const closeEv = () => { setEv({ t: '', yearly: true, gold: false }); setEvOpen(false); };
   const saveEv = async () => {
     if (!ev.t.trim()) return;
-    await D.patchCouple({ ['events.' + D.newKey()]: { date: sel, t: ev.t.trim(), yearly: ev.yearly, gold: ev.gold, by: myId } });
+    const id = D.newKey();
+    await D.patchCouple({ ['events.' + id]: { date: sel, t: ev.t.trim(), yearly: ev.yearly, gold: ev.gold, by: myId } }, ['data', id]);
     closeEv();
   };
   const myEvents = Object.entries(couple.events || {}).filter(([, e]) => e.date === sel || (e.yearly && e.date.slice(5) === sel.slice(5) && e.date <= sel));
@@ -210,7 +211,12 @@ export function Registro({ ctx }) {
   const sd = parseKey(sel);
   const day = (couple.logs || {})[sel] || {};
   const L = day[myId] || {}, done = filled(day, myId);
-  const setField = (field, val, who = myId) => D.patchCouple({ ['logs.' + sel + '.' + who + '.' + field]: val });
+  // o outro fica sabendo que o dia de hoje foi registrado (sem dizer o quê), uma vez só por dia
+  const setField = (field, val, who = myId) => {
+    const visto = 'ganka-dia-' + myId, novo = sel === dkey() && val && val.length && localStorage.getItem(visto) !== sel;
+    if (novo) localStorage.setItem(visto, sel);
+    return D.patchCouple({ ['logs.' + sel + '.' + who + '.' + field]: val }, novo ? ['dia', sel] : null);
+  };
   const sunday = addDays(sel, -sd.getDay()), today = dkey();
   const goWeek = (n) => { const k = addDays(sel, n); setSel(k > today ? today : k); };
   const ela = me.pronoun !== 'ele';
@@ -329,7 +335,7 @@ export function Pergunta({ ctx }) {
   const a = (couple.answers || {})[today] || {};
   const [inp, setInp] = useState('');
   const answered = !!a[myId];
-  const answer = async () => { const v = inp.trim(); if (!v) return; await D.patchCouple({ ['answers.' + today + '.' + myId]: v }); setInp(''); };
+  const answer = async () => { const v = inp.trim(); if (!v) return; await D.patchCouple({ ['answers.' + today + '.' + myId]: v }, ['pergunta', today]); setInp(''); };
   const past = Object.entries(couple.answers || {}).filter(([k, v]) => k < today && v[myId] && v[pId]).sort((x, y) => y[0].localeCompare(x[0])).slice(0, 10);
   return (
     <>

@@ -1,7 +1,7 @@
 // servidor/Avisos.gs
 // Manda a notificação pro celular do outro, mesmo com o app fechado. Roda de graça no Google Apps Script.
 //
-// O app chama este endereço depois de gravar um recado, cutucão, carta, vale ou lembrete, e manda só o tipo,
+// O app chama este endereço depois de gravar algo que o outro gostaria de saber, e manda só o tipo,
 // o número do item e o login de quem mandou. O texto do aviso sai do banco, lido com o login dessa pessoa:
 // as regras do Firestore garantem que ninguém avisa (nem lê) um cantinho que não é o seu.
 var PROJETO = 'ganka-baf2c';
@@ -17,8 +17,8 @@ function doPost(e) {
 function doGet() { return ContentService.createTextOutput('os avisos do Ganka estão ligados'); }
 
 function avisar(p) {
-  var campo = CAMPOS.hasOwnProperty(p.tipo) && CAMPOS[p.tipo], uid = quem(p.t);
-  if (!campo || !/^\w{1,40}$/.test(uid) || !/^[\w-]{1,40}$/.test(String(p.id))) return 'pedido estranho';
+  var regra = TIPOS.hasOwnProperty(p.tipo) && TIPOS[p.tipo], uid = quem(p.t);
+  if (!regra || !/^\w{1,40}$/.test(uid) || !/^[\w-]{1,40}$/.test(String(p.id))) return 'pedido estranho';
   var cache = CacheService.getScriptCache(), item = 'i' + uid + p.tipo + p.id, minuto = 'm' + uid + Math.floor(Date.now() / 60000);
   if (cache.get(item)) return 'já avisei';
   var n = Number(cache.get(minuto) || 0);
@@ -26,46 +26,66 @@ function avisar(p) {
   cache.put(minuto, String(n + 1), 120);
 
   // só funciona se o login for de verdade: quem confere é o Firestore
-  var eu = ler('users/' + uid, ['name', 'coupleId'], p.t);
+  var eu = ler('users/' + uid, ['name', 'coupleId', 'avatar', 'pronoun'], p.t);
   if (!eu || !eu.coupleId) return 'sem cantinho';
-  var c = ler('couples/' + eu.coupleId, ['members', campo === 'lastLove' || campo === 'poke' ? campo : campo + '.`' + p.id + '`'], p.t);
-  var a = c && montar(p.tipo, String(p.id), uid, c);
+  var id = String(p.id), canto = 'couples/' + eu.coupleId, foto = p.tipo === 'foto';
+  var c = ler(canto, foto ? ['members'] : ['members', regra.um ? regra.campo : regra.campo + '.`' + id + '`'], p.t);
+  if (c && foto) { c.photos = {}; c.photos[id] = ler(canto + '/photos/' + id, ['by', 'cap'], p.t); }
+  var a = c && montar(p.tipo, id, uid, c);
   if (!a) return 'nada pra avisar';
-  var par = ler('users/' + a.to, ['nicks', 'push'], p.t);
+  var par = ler('users/' + a.to, ['nicks', 'push', 'avisos', 'avisoV'], p.t);
   if (!par || !par.push) return 'o outro celular ainda não está ligado';
+  if (regra.grupo && (par.avisos || {})[regra.grupo] === false) return 'o outro desligou este aviso';
   cache.put(item, '1', 21600);
-  var s = enviar({
-    token: par.push, data: { tela: a.tela },
-    notification: { title: a.title(apelido(par, eu)), body: a.body },
-    android: { priority: 'HIGH', ttl: p.tipo === 'poke' ? '3600s' : '604800s', notification: { channel_id: 'carinho', icon: 'ic_stat_heart', color: '#9E3A63' } }
-  }, false);
+  var t = a.title(apelido(par, eu)), b = bicho(eu), m = { token: par.push, data: { tela: a.tela, tipo: p.tipo }, android: { priority: 'HIGH', ttl: p.tipo === 'poke' ? '3600s' : '604800s' } };
+  if (par.avisoV >= 5) { // o app do outro já sabe montar o aviso com o bichinho de quem mandou
+    m.data.titulo = t; m.data.corpo = a.body; m.data.bicho = b.b; m.data.cor = b.c;
+  } else {
+    m.notification = { title: t, body: a.body };
+    m.android.notification = { channel_id: 'carinho', icon: 'ic_stat_heart', color: '#9E3A63' };
+  }
+  var s = enviar(m, false);
   if (s.codigo !== 200) { cache.remove(item); console.error('aviso não saiu: ' + s.codigo + ' ' + s.texto.slice(0, 300)); return 'não saiu'; }
   return 'ok';
 }
 
 // ---------- o que cada aviso diz ----------
-var CAMPOS = { love: 'lastLove', poke: 'poke', letters: 'letters', vales: 'vales', resgate: 'vales', rems: 'rems' };
+// campo: onde fica no banco. um: só existe um por vez, e o id é o horário. grupo: chave que o outro pode desligar.
+// de: quem precisa ter feito (o servidor confere). vale: se o item está mesmo no estado avisado.
+var TIPOS = {
+  love: { campo: 'lastLove', um: true, grupo: 'recados', tela: 'lembrei', titulo: function (n) { return n + ' pensou em ti'; }, corpo: function (v) { return v.text || 'lembrou de você agora'; } },
+  poke: { campo: 'poke', um: true, grupo: 'recados', tela: 'interagir', titulo: function (n) { return 'tum-tum: ' + n; }, corpo: function () { return 'te deu um cutucão'; } },
+  letters: { campo: 'letters', grupo: 'mimos', tela: 'cartas', titulo: function (n) { return n + ' te escreveu uma carta'; }, corpo: titulo },
+  vales: { campo: 'vales', grupo: 'mimos', tela: 'vales', titulo: function (n) { return 'vale novo de ' + n; }, corpo: titulo },
+  resgate: { campo: 'vales', grupo: 'mimos', tela: 'vales', de: function (v) { return v.to; }, vale: function (v) { return v.redeemedAt; }, titulo: function (n) { return n + ' resgatou um vale'; }, corpo: titulo },
+  rems: { campo: 'rems', tela: 'lembretes', titulo: function (n) { return 'lembrete de ' + n; }, corpo: function (v) { return v.text; } },
+  // a resposta não aparece: só dá pra ver depois de responder também
+  pergunta: { campo: 'answers', grupo: 'pergunta', tela: 'pergunta', de: function (v, uid) { return v[uid] ? uid : ''; }, titulo: function (n) { return n + ' respondeu a pergunta do dia'; }, corpo: function (v, outro) { return v[outro] ? 'agora dá pra ver as duas respostas' : 'responde a sua pra ver'; } },
+  foto: { campo: 'photos', grupo: 'album', tela: 'album', de: por, titulo: function (n) { return n + ' guardou uma foto no álbum'; }, corpo: function (v) { return v.cap || 'vem ver'; } },
+  conquista: { campo: 'ach', grupo: 'conquistas', tela: 'conquistas', de: por, vale: function (v) { return !v.locked; }, titulo: function () { return 'conquista desbloqueada!'; }, corpo: titulo },
+  data: { campo: 'events', grupo: 'datas', tela: 'calendario', de: por, titulo: function (n) { return n + ' marcou uma data importante'; }, corpo: function (v) { return v.t; } },
+  juntos: { campo: 'bucket', grupo: 'planos', tela: 'juntos', de: por, titulo: function (n) { return n + ' quer fazer isso com você'; }, corpo: titulo },
+  feito: { campo: 'bucket', grupo: 'planos', tela: 'juntos', de: function (v, uid) { return uid; }, vale: function (v) { return v.done; }, titulo: function () { return 'mais uma que vocês fizeram juntos'; }, corpo: titulo },
+  lugar: { campo: 'places', grupo: 'planos', tela: 'roleta', de: por, titulo: function (n) { return n + ' colocou um lugar na roleta'; }, corpo: function (v) { return v.name; } },
+  // humor, corpo e ciclo são íntimos: o aviso não conta o que foi registrado
+  dia: { campo: 'logs', grupo: 'dia', tela: 'calendario', de: function (v, uid) { return v[uid] || v.casal ? uid : ''; }, titulo: function (n) { return n + ' registrou o dia'; }, corpo: function () { return 'toca pra ver no calendário'; } }
+};
+function titulo(v) { return v.title; }
+function por(v) { return v.by; }
 function montar(tipo, id, uid, c) {
-  var m = c.members || [], outro = m.filter(function (x) { return x !== uid; })[0], campo = CAMPOS[tipo];
+  var m = c.members || [], outro = m.filter(function (x) { return x !== uid; })[0], r = TIPOS[tipo];
   if (m.indexOf(uid) < 0 || !outro) return null;
-  var v = campo === 'lastLove' || campo === 'poke' ? c[campo] : (c[campo] || {})[id];
-  if (!v) return null;
-  var de = tipo === 'resgate' ? v.to : v.from;
-  if (de !== uid) return null;
-  if ((tipo === 'love' || tipo === 'poke') && String(v.at) !== id) return null; // já veio um mais novo, que avisa por ele
-  if (tipo === 'resgate' ? v.from !== outro || !v.redeemedAt : v.to && v.to !== outro) return null;
-  var T = {
-    love: [function (n) { return n + ' pensou em ti'; }, v.text || 'lembrou de você agora', 'lembrei'],
-    poke: [function (n) { return 'tum-tum: ' + n; }, 'te deu um cutucão', 'interagir'],
-    letters: [function (n) { return n + ' te escreveu uma carta'; }, v.title, 'cartas'],
-    vales: [function (n) { return 'vale novo de ' + n; }, v.title, 'vales'],
-    resgate: [function (n) { return n + ' resgatou um vale'; }, v.title, 'vales'],
-    rems: [function (n) { return 'lembrete de ' + n; }, v.text, 'lembretes']
-  }[tipo];
-  return { to: outro, title: T[0], body: cortar(T[1]), tela: T[2] };
+  var v = r.um ? c[r.campo] : (c[r.campo] || {})[id];
+  if (!v || (r.de ? r.de(v, uid) : v.from) !== uid) return null;
+  if (r.um && String(v.at) !== id) return null; // já veio um mais novo, que avisa por ele
+  if (tipo === 'resgate' ? v.from !== outro : !r.de && v.to && v.to !== outro) return null;
+  if (r.vale && !r.vale(v)) return null;
+  return { to: outro, title: r.titulo, body: cortar(r.corpo(v, outro)), tela: r.tela };
 }
 // como quem recebe chama quem mandou
 function apelido(par, eu) { return (par.nicks || []).filter(String)[0] || String(eu.name || '').trim().split(/\s+/)[0] || 'seu amor'; }
+// quem ainda não escolheu fica com o de sempre (igual a src/bichos.jsx)
+function bicho(eu) { var a = eu.avatar; return a && a.b && a.c ? { b: String(a.b), c: String(a.c) } : eu.pronoun === 'ele' ? { b: 'urso', c: 'caramelo' } : { b: 'coelho', c: 'branco' }; }
 function cortar(s) { s = String(s || '').trim(); return s.length > 140 ? s.slice(0, 139) + '…' : s; }
 
 // ---------- banco ----------

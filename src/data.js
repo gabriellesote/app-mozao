@@ -192,9 +192,9 @@ export function reconnect() {
 // Depois que a gravação chega no banco, pede pro servidor avisar o celular do outro (servidor/Avisos.gs).
 // Sem internet, a gravação espera a conexão voltar, e o aviso vai junto. Se ele falhar, o recado já está salvo.
 function tell(write, tipo, id) {
-  if (AVISOS_URL) write.then(async () => {
+  if (AVISOS_URL) write.then(async (r) => {
     const t = await auth.currentUser.getIdToken();
-    await fetch(AVISOS_URL, { method: 'POST', mode: 'no-cors', keepalive: true, body: JSON.stringify({ t, tipo, id: String(id) }) });
+    await fetch(AVISOS_URL, { method: 'POST', mode: 'no-cors', keepalive: true, body: JSON.stringify({ t, tipo, id: String(typeof id === 'function' ? id(r) : id) }) });
   }).catch(() => {});
   return write;
 }
@@ -222,5 +222,5 @@ export function watchPhotos(cb) {
   const q = query(collection(db, 'couples', CID, 'photos'), orderBy('at', 'desc'), limit(60));
   return onSnapshot(q, (s) => cb(s.docs.map((d) => ({ id: d.id, ...d.data() }))), () => cb([]));
 }
-export const addPhoto = (p) => soon(addDoc(collection(db, 'couples', CID, 'photos'), { ...p, by: currentUid(), at: Date.now() }));
+export const addPhoto = (p) => soon(tell(addDoc(collection(db, 'couples', CID, 'photos'), { ...p, by: currentUid(), at: Date.now() }), 'foto', (d) => d.id));
 export const delPhoto = (id) => soon(deleteDoc(doc(db, 'couples', CID, 'photos', id)));

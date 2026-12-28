@@ -36,7 +36,8 @@ export function Roleta({ ctx }) {
   const add = async (e) => {
     e && e.preventDefault();
     const v = inp.trim(); if (!v) return;
-    await D.patchCouple({ ['places.' + D.newKey()]: { name: v, by: myId, at: Date.now() } });
+    const id = D.newKey();
+    await D.patchCouple({ ['places.' + id]: { name: v, by: myId, at: Date.now() } }, ['lugar', id]);
     setInp(''); setResult('');
   };
   return (

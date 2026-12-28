@@ -8,10 +8,15 @@ import Main from './Shell.jsx';
 import * as D from './data.js';
 import { applyPalette } from './theme.js';
 import { appReady, checkUpdate, applyUpdate } from './updater.js';
-import { isNative, notifyNow, replaceScheduled, heartbeat, askNotifPermission, clearScheduled, startPush, pushActive } from './native.js';
-import { APP_VERSION } from './version.js';
+import { isNative, setBicho, notifyNow, replaceScheduled, heartbeat, askNotifPermission, clearScheduled, startPush, pushActive } from './native.js';
+import { agenda } from './agenda.js';
+import { bichoDe } from './bichos.jsx';
+import { APP_VERSION, NATIVE_VERSION } from './version.js';
 import { firstName, dkey, nickOf } from './util.js';
 import { SLOTS } from './screens/Config.jsx';
+
+// estes o app já mostra na tela quando está aberto (mais abaixo); os outros ele mostra quando o aviso chega
+const JA_AVISA = ['love', 'poke', 'letters', 'vales', 'resgate', 'rems'];
 
 export default function App() {
   const [authUser, setAuthUser] = useState(undefined);
@@ -55,7 +60,7 @@ export default function App() {
   // "ele" no rosa de fábrica passa pro azul uma vez só; quem já escolheu uma cor fica com ela
   useEffect(() => { if (me && me.pronoun === 'ele' && me.palette === 'rosa' && !me.corEscolhida) D.updateMe({ palette: 'ceu', corEscolhida: true }); }, [me && me.pronoun, me && me.palette]);
   // avisos com o app fechado: guarda o endereço deste celular pro servidor saber pra onde mandar
-  useEffect(() => { if (!me || !me.coupleId) return; return startPush((token) => { if (token !== me.push) D.updateMe({ push: token }); }); }, [me && me.id, me && me.coupleId]);
+  useEffect(() => { if (!me || !me.coupleId) return; return startPush((token) => { if (token !== me.push || me.avisoV !== NATIVE_VERSION) D.updateMe({ push: token, avisoV: NATIVE_VERSION }); }, (n) => { if (!JA_AVISA.includes((n.data || {}).tipo || 'love')) toast([(n.data || {}).titulo || n.title, (n.data || {}).corpo || n.body].filter(Boolean).join(': ')); }); }, [me && me.id, me && me.coupleId]);
 
   const cid = me && me.coupleId;
   useEffect(() => {
@@ -133,16 +138,21 @@ export default function App() {
     localStorage.setItem(key, JSON.stringify(next));
   }, [love, couple, pId, me && me.id]);
 
-  // agenda notificações locais: lembretes pra mim e as do dia
+  // agenda notificações locais: lembretes pra mim e as do dia. Todas com o bichinho do par
+  const par = partner ? bichoDe(partner) : null, cara = par ? par.b + par.c : '';
+  setBicho(par);
   const [again, setAgain] = useState(0); // mudou a permissão: agenda tudo de novo
   useEffect(() => {
     if (!isNative || !me || !couple || !pId) return;
     const rems = Object.entries(couple.rems || {}).filter(([, r]) => r.to === me.id && !r.done).map(([id, r]) => {
       const [y, m, d] = r.date.split('-').map(Number), [hh, mm] = (r.time || '09:00').split(':').map(Number);
-      return { key: id, title: 'lembrete' + (r.from === me.id ? '' : ' de ' + pNick), body: r.text, at: new Date(y, m - 1, d, hh, mm).getTime() };
+      return { key: id, title: 'lembrete' + (r.from === me.id ? '' : ' de ' + pNick), body: r.text, at: new Date(y, m - 1, d, hh, mm).getTime(), tela: 'lembretes' };
     });
     replaceScheduled('rems', rems);
-  }, [couple && couple.rems, pId, pNick, again]);
+  }, [couple && couple.rems, pId, pNick, cara, again]);
+  // remédios, datas e cartas: só mexe na agenda do celular quando ela muda de verdade
+  const plano = isNative && me && couple && partner ? JSON.stringify(agenda({ couple, me, partner, pId, pNick })) : '';
+  useEffect(() => { if (plano) replaceScheduled('agenda', JSON.parse(plano)); }, [plano, cara, again]);
   useEffect(() => {
     if (!isNative || !me || !pId) return;
     const texts = {
@@ -152,10 +162,10 @@ export default function App() {
     };
     const list = SLOTS.filter((s) => ((me.notif || {})[s.id] || {}).on).map((s) => {
       const [hh, mm] = (((me.notif || {})[s.id] || {}).time || '08:00').split(':').map(Number);
-      return { key: s.id, title: texts[s.id][0], body: texts[s.id][1], repeats: true, hour: hh, minute: mm, silent: s.id === 'madrugada' };
+      return { key: s.id, title: texts[s.id][0], body: texts[s.id][1], repeats: true, hour: hh, minute: mm, silent: s.id === 'madrugada', tela: { manha: 'pergunta', tarde: 'interagir', janta: 'lembrei' }[s.id] || 'home' };
     });
     askNotifPermission().then(() => replaceScheduled('daily', list));
-  }, [me && JSON.stringify(me.notif), pId, pNick, again]);
+  }, [me && JSON.stringify(me.notif), pId, pNick, cara, again]);
 
   const startUpdate = async () => {
     if (!upd) return;

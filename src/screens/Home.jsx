@@ -185,7 +185,7 @@ export function Interagir({ ctx }) {
   };
   const answer = async () => {
     const v = qIn.trim(); if (!v) return;
-    await D.patchCouple({ ['answers.' + today + '.' + myId]: v });
+    await D.patchCouple({ ['answers.' + today + '.' + myId]: v }, ['pergunta', today]);
     setQIn('');
   };
   return (

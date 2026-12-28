@@ -26,7 +26,7 @@ export function Conquistas({ ctx }) {
     if (!e.locked && e.date > dkey()) return toast('essa data ainda não chegou. Marca como “ainda vai vir”');
     const id = e.id || D.newKey();
     const base = all.find((a) => a.id === id) || {};
-    await D.patchCouple({ ['ach.' + id]: { icon: e.icon || 'star', order: base.order != null ? base.order : all.length + 1, title: e.title.trim(), desc: e.desc.trim(), gold: !!e.gold, locked: !!e.locked, date: e.locked ? '' : e.date, by: ctx.myId, ...(e.approx && !e.locked ? { approx: e.approx } : {}) } });
+    await D.patchCouple({ ['ach.' + id]: { icon: e.icon || 'star', order: base.order != null ? base.order : all.length + 1, title: e.title.trim(), desc: e.desc.trim(), gold: !!e.gold, locked: !!e.locked, date: e.locked ? '' : e.date, by: ctx.myId, ...(e.approx && !e.locked ? { approx: e.approx } : {}) } }, !e.locked && (!e.id || base.locked) ? ['conquista', id] : null);
     setEdit(null); setOpen(id);
   };
   const remove = async () => { await D.patchCouple({ ['ach.' + edit.id]: D.delField() }); setEdit(null); };
@@ -139,11 +139,12 @@ export function Juntos({ ctx }) {
   const [t, setT] = useState('');
   const toggle = (b) => {
     setJust(b.done ? null : b.id);
-    D.patchCouple({ ['bucket.' + b.id + '.done']: !b.done, ['bucket.' + b.id + '.doneAt']: b.done ? '' : dkey() });
+    D.patchCouple({ ['bucket.' + b.id + '.done']: !b.done, ['bucket.' + b.id + '.doneAt']: b.done ? '' : dkey() }, b.done ? null : ['feito', b.id]);
   };
   const add = async () => {
     if (!t.trim()) return;
-    await D.patchCouple({ ['bucket.' + D.newKey()]: { title: t.trim(), done: false, order: Date.now(), by: ctx.myId } });
+    const id = D.newKey();
+    await D.patchCouple({ ['bucket.' + id]: { title: t.trim(), done: false, order: Date.now(), by: ctx.myId } }, ['juntos', id]);
     setT(''); setAdding(false);
   };
   return (

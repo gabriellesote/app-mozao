@@ -56,6 +56,10 @@ export async function heartbeat() {
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // ---------- notificações locais ----------
+// bichinho do par nas notificações: silhueta no alto da tela, colorido dentro (scripts/gera-bichos.mjs)
+let bicho = null;
+export const setBicho = (b) => { bicho = b; };
+const icones = () => (bicho ? { smallIcon: 'ic_bicho_' + bicho.b, largeIcon: 'bicho_' + bicho.b + '_' + bicho.c } : { smallIcon: 'ic_stat_heart' });
 let permOk = null;
 export async function askNotifPermission() {
   if (!isNative) return false;
@@ -89,11 +93,11 @@ export async function openExactSetting() { try { await LocalNotifications.change
 // daqui a 5 segundos, pra dar tempo de sair do app e ver chegando
 export async function testNotif() {
   if (!(await askNotifPermission())) return false;
-  try { await LocalNotifications.schedule({ notifications: [{ id: 77, title: 'oi, sou eu, o Ganka', body: 'as notificações estão funcionando neste celular', smallIcon: 'ic_stat_heart', schedule: { at: new Date(Date.now() + 5000), allowWhileIdle: true } }] }); return true; } catch (e) { return false; }
+  try { await LocalNotifications.schedule({ notifications: [{ id: 77, title: 'oi, sou eu, o Ganka', body: 'as notificações estão funcionando neste celular', ...icones(), schedule: { at: new Date(Date.now() + 5000), allowWhileIdle: true } }] }); return true; } catch (e) { return false; }
 }
 export async function notifyNow(title, body, key) {
   if (!(await canNotify())) return;
-  try { await LocalNotifications.schedule({ notifications: [{ id: nid(key || title + body + Date.now()), title, body, smallIcon: 'ic_stat_heart' }] }); } catch (e) {}
+  try { await LocalNotifications.schedule({ notifications: [{ id: nid(key || title + body + Date.now()), title, body, ...icones() }] }); } catch (e) {}
 }
 // ---------- avisos com o app fechado (Firebase Cloud Messaging) ----------
 let pushOk = false; // este celular já está registrado: o servidor avisa, o app não repete
@@ -104,10 +108,14 @@ export function onOpenScreen(cb) {
   if (openLater) { cb(openLater); openLater = null; }
   return () => { openCb = null; };
 }
-export function startPush(onToken) {
+// tocou num aviso que o próprio celular agendou: abre a tela dele
+if (isNative) LocalNotifications.addListener('localNotificationActionPerformed', (a) => { const s = ((a.notification || {}).extra || {}).tela; if (s) { if (openCb) openCb(s); else openLater = s; } });
+export function startPush(onToken, onArrive) {
   if (!isNative || !PUSH || !AVISOS_URL) return () => {};
   const hs = [
     PushNotifications.addListener('registration', (t) => { pushOk = true; onToken(t.value); }),
+    // chegou com o app aberto: o Android não mostra nada, então o app mostra
+    PushNotifications.addListener('pushNotificationReceived', (n) => onArrive && onArrive(n)),
     PushNotifications.addListener('registrationError', (e) => console.warn('push', e)),
     PushNotifications.addListener('pushNotificationActionPerformed', (a) => { const s = ((a.notification || {}).data || {}).tela; if (s) { if (openCb) openCb(s); else openLater = s; } })
   ];
@@ -129,7 +137,9 @@ export async function clearScheduled() {
   } catch (e) {}
 }
 // agenda uma lista completa (tira as antigas do mesmo grupo antes)
-export async function replaceScheduled(group, list) {
+let fila = Promise.resolve(); // uma de cada vez, senão uma lista velha pode voltar por cima da nova
+export const replaceScheduled = (group, list) => (fila = fila.then(() => reschedule(group, list)).catch(() => {}));
+async function reschedule(group, list) {
   if (!(await canNotify())) return;
   try {
     const pend = await LocalNotifications.getPending();
@@ -138,9 +148,9 @@ export async function replaceScheduled(group, list) {
     const now = Date.now();
     const notifs = list
       .filter((n) => n.repeats || n.at > now)
-      .slice(0, 60)
+      .slice(0, 150)
       .map((n) => ({
-        id: nid(group + ':' + n.key), title: n.title, body: n.body, smallIcon: 'ic_stat_heart', extra: { group },
+        id: nid(group + ':' + n.key), title: n.title, body: n.body, ...icones(), extra: { group, tela: n.tela || '' },
         schedule: n.repeats ? { on: { hour: n.hour, minute: n.minute }, allowWhileIdle: true } : { at: new Date(n.at), allowWhileIdle: true },
         ...(n.silent ? { silent: true } : {})
       }));

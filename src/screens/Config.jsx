@@ -20,6 +20,18 @@ export const SLOTS = [
   { id: 'madrugada', name: 'segredinho', desc: 'chega sem som e sem vibrar', icon: IC.moon }
 ];
 
+// avisos do que o outro faz: cada pessoa desliga os que não quiser (me.avisos)
+const GRUPOS = [
+  ['recados', 'recadinhos e cutucões', 'quando alguém lembra de você', IC.heart],
+  ['mimos', 'cartas e vales', 'chegou, foi resgatado ou já pode abrir', IC.envelope],
+  ['pergunta', 'pergunta do dia', 'quando chega a resposta', IC.chat],
+  ['album', 'álbum', 'foto nova', IC.camera],
+  ['conquistas', 'conquistas', 'quando uma é desbloqueada', IC.trophy],
+  ['datas', 'datas importantes', 'data nova, na véspera e no dia', IC.star],
+  ['planos', 'planos', 'fazer juntos e roleta', IC.sparkle],
+  ['dia', 'registro do dia', 'só avisa que registrou, sem contar o quê', IC.sunrise]
+];
+
 const bday = (p) => (p && p.birthday ? fmtLong(p.birthday).replace(/ de \d{4}$/, '') : '');
 
 export function Perfil({ ctx }) {
@@ -160,7 +172,20 @@ export function Avisos({ ctx }) {
           );
         })}
     </div>
-    <span class="hint" style={{ textAlign: 'center' }}>{pushActive() ? 'recadinhos, cutucões, cartas e vales de ' + ctx.pNick + ' chegam mesmo com o Ganka fechado' : 'recadinhos, cutucões, cartas e vales de ' + ctx.pNick + ' só avisam com o Ganka aberto ou recém-minimizado'}{pushActive() && ctx.partner && !ctx.partner.push ? '. Pra ' + ctx.pNick + ' receber os seus, falta instalar e abrir a versão nova no outro celular' : ''}</span>
+    <div class="card-flat" style={{ padding: '2px 14px' }}>
+      {GRUPOS.map(([id, nome, desc, icon], i) => {
+        const on = (ctx.me.avisos || {})[id] !== false;
+        return (
+          <div key={id} class={'row' + (i ? ' line' : '')}>
+            <span class="tile"><Pix src={icon} w={24} /></span>
+            <span class="tx"><b>{nome}</b><span>{desc}</span></span>
+            <Switch on={on} label={'Avisar: ' + nome} onClick={() => D.updateMe({ ['avisos.' + id]: !on })} />
+          </div>
+        );
+      })}
+    </div>
+    <span class="hint" style={{ textAlign: 'center' }}>a hora do remédio você escolhe em cada remédio, no calendário</span>
+    <span class="hint" style={{ textAlign: 'center' }}>{pushActive() ? 'os avisos de ' + ctx.pNick + ' chegam mesmo com o Ganka fechado' : 'os avisos de ' + ctx.pNick + ' só avisam com o Ganka aberto ou recém-minimizado'}{pushActive() && ctx.partner && !ctx.partner.push ? '. Pra ' + ctx.pNick + ' receber os seus, falta instalar e abrir a versão nova no outro celular' : ''}</span>
     </>
   );
 }
