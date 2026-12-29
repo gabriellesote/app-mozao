@@ -11,6 +11,7 @@ import { runningVersion } from '../updater.js';
 import { isNative, notifStatus, askNotifPermission, openExactSetting, testNotif, pushActive } from '../native.js';
 import { keyboardOn, setKeyboardOn } from '../Teclado.jsx';
 import { Px } from '../regicons.jsx';
+import { MIMOS } from '../ciclo.js';
 
 export const SLOTS = [
   { id: 'manha', name: 'bom dia', desc: 'pergunta nova e um bom dia', icon: IC.sunrise },
@@ -39,6 +40,7 @@ export function Perfil({ ctx }) {
   const [nickEdit, setNickEdit] = useState(false);
   const [prof, setProf] = useState(false);
   const [ver, setVer] = useState('');
+  const [cuida, setCuida] = useState(false);
   useEffect(() => { runningVersion().then(setVer); }, []);
   const active = SLOTS.filter((s) => ((me.notif || {})[s.id] || {}).on).length;
 
@@ -81,6 +83,10 @@ export function Perfil({ ctx }) {
           <span class="tx"><b>ciclo menstrual</b><span>menstruação no calendário</span></span>
           <Switch on={!!me.cycles} label="Tenho ciclos menstruais" onClick={() => D.updateMe({ cycles: !me.cycles })} />
         </div>
+        {me.cycles && <button class="row" onClick={() => setCuida(true)}>
+          <span class="tile"><Pix src={IC.heart} w={26} /></span>
+          <span class="tx"><b>dias sensíveis</b><span>{me.cicloAviso === false ? 'só você vê a previsão' : ctx.pNick + ' recebe um toque com jeitinho'}</span></span><Svg n="next" w={9} />
+        </button>}
         <div class="row">
           <span class="tile"><Pix src={IC.gift} w={26} /></span>
           <span class="tx"><b>versão {ver || '…'}</b><span>{update ? 'tem uma mais nova esperando' : 'o app procura versão nova sozinho'}</span></span>
@@ -89,6 +95,7 @@ export function Perfil({ ctx }) {
       </div>
       <button class="link" onClick={() => D.logOut()}>sair da conta</button>
 
+      {cuida && <CuidaSheet ctx={ctx} onClose={() => setCuida(false)} />}
       {nickEdit && <NickSheet me={me} pName={pName} onClose={() => setNickEdit(false)} />}
       {prof && <ProfileSheet me={me} toast={toast} onClose={() => setProf(false)} />}
     </>
@@ -173,7 +180,7 @@ export function Avisos({ ctx }) {
         })}
     </div>
     <div class="card-flat" style={{ padding: '2px 14px' }}>
-      {GRUPOS.map(([id, nome, desc, icon], i) => {
+      {GRUPOS.concat(ctx.partner && ctx.partner.cycles ? [['cuidado', 'dias sensíveis', 'quando ' + ctx.pNick + ' pode precisar de carinho', IC.heart]] : []).map(([id, nome, desc, icon], i) => {
         const on = (ctx.me.avisos || {})[id] !== false;
         return (
           <div key={id} class={'row' + (i ? ' line' : '')}>
@@ -187,6 +194,23 @@ export function Avisos({ ctx }) {
     <span class="hint" style={{ textAlign: 'center' }}>a hora do remédio você escolhe em cada remédio, no calendário</span>
     <span class="hint" style={{ textAlign: 'center' }}>{pushActive() ? 'os avisos de ' + ctx.pNick + ' chegam mesmo com o Ganka fechado' : 'os avisos de ' + ctx.pNick + ' só avisam com o Ganka aberto ou recém-minimizado'}{pushActive() && ctx.partner && !ctx.partner.push ? '. Pra ' + ctx.pNick + ' receber os seus, falta instalar e abrir a versão nova no outro celular' : ''}</span>
     </>
+  );
+}
+
+function CuidaSheet({ ctx, onClose }) {
+  const { me, pNick } = ctx, on = me.cicloAviso !== false, quer = me.mimos || [];
+  return (
+    <Sheet title="dias sensíveis" onClose={onClose}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+        <span style={{ flex: 1, fontSize: 15 }}>dar um toque pra {pNick}</span>
+        <Switch on={on} label={'Avisar ' + pNick + ' nos dias sensíveis'} onClick={() => D.updateMe({ cicloAviso: !on })} />
+      </div>
+      <span class="hint">{on ? 'no dia em que a menstruação começa, vai um recado seu na hora. Nos dias antes da próxima e no segundo dia, o celular de ' + pNick + ' lembra com uma ideia de carinho. Nenhum deles conta o motivo.' : pNick + ' não recebe nada e não vê a previsão. O que você registra no calendário continua aparecendo.'}</span>
+      {on && <div class="field">o que você aceita nesses dias
+        <div class="chips">{MIMOS.map(([id, ic, nome]) => { const x = quer.includes(id); return <button key={id} class={'chip hum' + (x ? ' on' : '')} aria-pressed={x ? 'true' : 'false'} onClick={() => D.updateMe({ mimos: x ? quer.filter((q) => q !== id) : [...quer, id] })}><Pix src={IC[ic]} w={20} />{nome}</button>; })}</div>
+        <span class="hint">{quer.length ? 'as ideias saem só daqui, uma diferente por dia' : 'sem escolher nada, vai um pouco de cada'}</span>
+      </div>}
+    </Sheet>
   );
 }
 

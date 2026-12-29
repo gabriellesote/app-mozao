@@ -1,13 +1,14 @@
 // src/screens/Home.jsx
 // início, "nós" (tudo que é do casal) e carinho (o coração do menu)
 import { useState } from 'preact/hooks';
-import { Svg, Pix } from '../ui.jsx';
+import { Svg, Pix, Fala } from '../ui.jsx';
 import { IC } from '../assets.js';
 import * as D from '../data.js';
 import { countStats, dkey, fmtTime, parseKey, addDays } from '../util.js';
 import { questionFor } from '../seed.js';
 import { heartbeat } from '../native.js';
 import { openLog } from './Days.jsx';
+import { ciclo, divide, sensivel, mimoDo } from '../ciclo.js';
 
 // com 3 dígitos ou mais as plaquinhas encolhem pra caber no cartão
 const Digits = ({ n }) => {
@@ -62,6 +63,7 @@ export function Home({ ctx }) {
   const ans = (couple.answers || {})[today] || {};
   const pend = pending(ctx), date = nextDate(ctx);
   const myLog = ((couple.logs || {})[today] || {})[myId];
+  const cuida = divide(ctx.partner) && sensivel(ciclo(couple.logs, pId, today), today);
   const idea = IDEAS[Math.floor(parseKey(today).getTime() / 86400000) % IDEAS.length];
   const apps = [
     ['cartas', IC.envelope, 'cartas'], ['vales', IC.ticket, 'vales', pend.vales], ['roleta', IC.flower, 'roleta'], ['juntos', IC.sparkle, 'fazer juntos'],
@@ -96,10 +98,11 @@ export function Home({ ctx }) {
       <div class="sec"><span class="h" style={{ fontSize: 19 }}>pra hoje</span></div>
       <div class="card-flat" style={{ padding: '2px 14px' }}>
         <Row icon={IC.envHeart} t={questionFor(today)} sub={'pergunta do dia · ' + (ans[myId] && ans[pId] ? 'vocês dois já responderam' : ans[myId] ? 'esperando ' + pNick : 'responda pra ver a de ' + pNick)} onClick={() => nav('pergunta')} />
+        {cuida && <Row icon={IC.heart} t={'um dia pra mimar ' + pNick} sub={mimoDo(today, ctx.partner)[4]} onClick={() => nav('calendario')} />}
         {date && <Row icon={date.cake ? IC.party : IC.star} t={date.t} sub={date.when} onClick={() => nav('calendario')} />}
         {pend.rems[0] && <Row icon={IC.bell} t={pend.rems[0].text} sub={'lembrete · ' + pend.rems[0].time + (pend.rems.length > 1 ? ' · mais ' + (pend.rems.length - 1) : '')} onClick={() => nav('lembretes')} />}
         {!myLog && <Row icon={IC.notepad} t="como foi seu dia?" sub="registra humor e corpo em segundos" onClick={() => { openLog(today, 'humor'); nav('registro'); }} />}
-        {[date, pend.rems[0], !myLog].filter(Boolean).length < 2 && <Row icon={idea[1]} t={idea[2]} sub={idea[3]} onClick={() => nav(idea[0])} />}
+        {[cuida, date, pend.rems[0], !myLog].filter(Boolean).length < 2 && <Row icon={idea[1]} t={idea[2]} sub={idea[3]} onClick={() => nav(idea[0])} />}
       </div>
     </>
   );
@@ -228,8 +231,8 @@ export function Interagir({ ctx }) {
           </>
         ) : (
           <>
-            <span style={{ fontSize: 13, fontWeight: 500, lineHeight: 1.4 }}><strong style={{ fontWeight: 600 }}>você:</strong> {ans[myId]}</span>
-            <span class="pop" style={{ fontSize: 13, fontWeight: 500, lineHeight: 1.4 }}><strong style={{ fontWeight: 600 }}>{pNick}:</strong> {ans[pId] || 'ainda não respondeu'}</span>
+            <Fala meu person={ctx.me} nome="você">{ans[myId]}</Fala>
+            <Fala person={ctx.partner} nome={pNick}>{ans[pId] || <i>ainda não respondeu</i>}</Fala>
           </>
         )}
       </div>

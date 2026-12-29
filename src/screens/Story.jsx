@@ -6,6 +6,7 @@ import { IC, ACH_ICONS } from '../assets.js';
 import * as D from '../data.js';
 import { dkey, fmtShort, fmtLong, fmtWhen } from '../util.js';
 import { VALE_IDEAS } from '../seed.js';
+import { useAlvo } from '../alvo.js';
 
 // ---------------- conquistas ----------------
 export function Conquistas({ ctx }) {
@@ -14,7 +15,8 @@ export function Conquistas({ ctx }) {
   const done = all.filter((a) => !a.locked).sort((a, b) => (a.date || '').localeCompare(b.date || '') || a.order - b.order);
   const future = all.filter((a) => a.locked).sort((a, b) => (a.order || 0) - (b.order || 0));
   const list = [...done, ...future];
-  const [open, setOpen] = useState(done.length ? done[done.length - 1].id : null);
+  const [pedida, alvo] = useAlvo('conquistas');
+  const [open, setOpen] = useState(pedida || (done.length ? done[done.length - 1].id : null));
   const [edit, setEdit] = useState(null); // {id?, title, date, desc, gold, locked, icon}
   const pct = all.length ? Math.round((done.length / all.length) * 100) : 0;
   const names = ((me.nicks || [])[0] || pName) + ' & ' + (((partner && partner.nicks) || [])[0] || myName);
@@ -62,7 +64,7 @@ export function Conquistas({ ctx }) {
           const card = L ? { background: '#57515E', border: '2px dashed ' + (g ? '#E9B949' : 'rgba(255,255,255,.28)') }
             : g ? { background: 'linear-gradient(135deg,#3B2708,#5E4211 55%,#3B2708)', border: '2px solid #E9B949' } : { background: 'var(--deep)' };
           return (
-            <div key={a.id} class="in" style={{ position: 'relative', display: 'flex', flexDirection: 'column', padding: '9px 0', animationDelay: i * 50 + 'ms' }}>
+            <div key={a.id} ref={a.id === pedida ? alvo : null} class="in" style={{ position: 'relative', display: 'flex', flexDirection: 'column', padding: '9px 0', animationDelay: i * 50 + 'ms' }}>
               <span style={{ position: 'absolute', left: '50%', marginLeft: -1.25, width: 0, top: i === 0 ? 30 : 0, bottom: i === list.length - 1 ? 'auto' : 0, height: i === list.length - 1 ? 30 : undefined,
                 borderLeft: L ? '2.5px dashed #B9B2C0' : '2.5px solid var(--accent)' }} />
               {showFuture && <span style={{ position: 'relative', alignSelf: 'center', margin: '4px 0 16px', fontSize: 11, fontWeight: 600, letterSpacing: '.6px', textTransform: 'uppercase', background: 'var(--bg)', border: '2px solid var(--alt)', padding: '5px 14px', borderRadius: 99 }}>o que ainda vem</span>}
@@ -133,6 +135,7 @@ export function Juntos({ ctx }) {
   const { couple } = ctx;
   const items = Object.entries(couple.bucket || {}).map(([id, b]) => ({ id, ...b })).sort((a, b) => (a.order || 0) - (b.order || 0));
   const done = items.filter((b) => b.done).length;
+  const [pedida, alvo] = useAlvo('juntos');
   const [just, setJust] = useState(null);
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState(false);
@@ -144,7 +147,7 @@ export function Juntos({ ctx }) {
   const add = async () => {
     if (!t.trim()) return;
     const id = D.newKey();
-    await D.patchCouple({ ['bucket.' + id]: { title: t.trim(), done: false, order: Date.now(), by: ctx.myId } }, ['juntos', id]);
+    await D.patchCouple({ ['bucket.' + id]: { title: t.trim(), done: false, order: Date.now(), at: Date.now(), by: ctx.myId } }, ['juntos', id]);
     setT(''); setAdding(false);
   };
   return (
@@ -162,7 +165,7 @@ export function Juntos({ ctx }) {
       {!items.length && <Empty icon={IC.sparkle} text="a lista está vazia. Adiciona a primeira coisa que vocês querem fazer juntos." />}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0,1fr))', gap: 12 }}>
         {items.map((b, i) => (
-          <div key={b.id} style={{ position: 'relative' }}>
+          <div key={b.id} ref={b.id === pedida ? alvo : null} style={{ position: 'relative', borderRadius: 10 }}>
             <button onClick={() => toggle(b)} aria-pressed={b.done ? 'true' : 'false'} class="in"
               style={{ width: '100%', borderRadius: 10, padding: '12px 10px 10px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 7, textAlign: 'center', minHeight: 126, color: 'var(--deep)', animationDelay: i * 40 + 'ms',
                 ...(b.done ? { background: 'var(--card)', border: '2px solid var(--alt)', boxShadow: 'inset 0 0 0 3px rgba(255,255,255,.8),4px 4px 0 var(--alt)' } : { background: 'rgba(255,255,255,.35)', border: '1px dashed rgba(var(--deep-rgb),.3)' }) }}>
@@ -195,7 +198,8 @@ export function Juntos({ ctx }) {
 // ---------------- vale-presentes ----------------
 export function Vales({ ctx }) {
   const { couple, myId, pId, pNick } = ctx;
-  const [tab, setTab] = useState('pra');
+  const [pedida, alvo] = useAlvo('vales');
+  const [tab, setTab] = useState(((couple.vales || {})[pedida] || {}).from === myId ? 'eu' : 'pra');
   const [w, setW] = useState(null);
   const all = Object.entries(couple.vales || {}).map(([id, v]) => ({ id, ...v })).sort((a, b) => (!!a.redeemedAt - !!b.redeemedAt) || (b.at || 0) - (a.at || 0));
   const list = all.filter((v) => (tab === 'pra' ? v.to === myId : v.from === myId));
@@ -212,7 +216,7 @@ export function Vales({ ctx }) {
       {list.map((v, i) => {
         const used = !!v.redeemedAt;
         return (
-          <div key={v.id} class="in" style={{ position: 'relative', display: 'flex', borderRadius: 10, overflow: 'hidden', boxShadow: 'inset 0 0 0 3px rgba(255,255,255,.8), 4px 4px 0 var(--alt)', animationDelay: i * 60 + 'ms', ...(used ? { filter: 'saturate(.45)' } : {}) }}>
+          <div key={v.id} ref={v.id === pedida ? alvo : null} class="in" style={{ position: 'relative', display: 'flex', borderRadius: 10, overflow: 'hidden', boxShadow: 'inset 0 0 0 3px rgba(255,255,255,.8), 4px 4px 0 var(--alt)', animationDelay: i * 60 + 'ms', ...(used ? { filter: 'saturate(.45)' } : {}) }}>
             <div style={{ width: 78, flex: 'none', background: 'var(--strong)', color: '#fff', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 2, padding: '12px 0' }}>
               <span class="h" style={{ fontSize: 13, fontWeight: 700, letterSpacing: 1.5 }}>VALE</span>
               <Pix src={IC.gift} w={28} />

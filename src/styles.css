@@ -316,3 +316,31 @@ html.typing .sheet { max-height: calc(94vh - var(--kb, 0px) - var(--safe-top)); 
 .trilho i.on { background: var(--strong); }
 .trilho input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; }
 .trilho:focus-within { outline: 2px solid var(--strong); outline-offset: 1px; }
+
+/* ---------- quem falou o quê: você à direita, seu amor à esquerda ---------- */
+.fala { display: flex; align-items: flex-end; gap: 8px; }
+.fala > div { min-width: 0; max-width: calc(100% - 74px); display: flex; flex-direction: column; gap: 3px; }
+.fala b { font-size: 13px; font-weight: 600; color: var(--strong); padding: 0 4px; }
+.balao { padding: 10px 13px; border: 2px solid var(--alt); border-radius: 14px 14px 14px 3px; background: var(--soft); font-size: 15px; line-height: 1.4; overflow-wrap: anywhere; white-space: pre-wrap; user-select: text; }
+.balao i { font-style: normal; opacity: .75; }
+.fala.meu { flex-direction: row-reverse; }
+.fala.meu > div { align-items: flex-end; }
+.fala.meu .balao { background: var(--strong); border-color: var(--strong); color: #fff; border-radius: 14px 14px 3px 14px; }
+.conversa { padding: 14px; display: flex; flex-direction: column; gap: 9px; }
+.lacre { display: grid; align-items: center; min-height: 40px; }
+.lacre > * { grid-area: 1 / 1; }
+.lacre > :first-child { filter: blur(7px); opacity: .5; }
+.lacre > :last-child { display: flex; align-items: center; gap: 8px; color: var(--strong); font-size: 14px; }
+
+/* ---------- ciclo e história no calendário ---------- */
+.day.prev, i.day.prev { background: repeating-linear-gradient(-45deg, #FBD0DA 0 4px, transparent 4px 9px); }
+.tem { width: 6px; height: 6px; background: var(--strong); }
+.day .tem { position: absolute; top: 3px; right: 5px; }
+.ciclo { padding: 12px; display: flex; flex-direction: column; gap: 9px; }
+.chance { display: grid; grid-template-columns: 24px minmax(0, 1.2fr) minmax(0, 1.4fr) 38px; align-items: center; gap: 9px; font-size: 14px; line-height: 1.1; }
+.chance b { font-weight: 600; text-align: right; }
+.corta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.recibo { margin: 6px 8px 0; font-size: 12.5px; text-align: center; color: var(--strong); }
+/* chegou pelo histórico: pisca pra mostrar onde está */
+.achado { animation: achado 1.6s ease; }
+@keyframes achado { 0%, 60% { box-shadow: 0 0 0 4px var(--strong); } 100% { box-shadow: 0 0 0 4px transparent; } }

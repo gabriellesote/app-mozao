@@ -143,6 +143,14 @@ export function Mascote({ me, partner }) {
   );
 }
 
+// fala de uma pessoa: você à direita na cor forte, seu amor à esquerda, cada um com o seu bichinho
+export const Fala = ({ person, nome, meu, children }) => (
+  <div class={'fala' + (meu ? ' meu' : '')}>
+    <Avatar person={person} size={38} />
+    <div><b>{nome}</b><div class="balao">{children}</div></div>
+  </div>
+);
+
 export function Empty({ icon, text }) {
   return (
     <div class="card-flat" style={{ padding: 20, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10, textAlign: 'center' }}>

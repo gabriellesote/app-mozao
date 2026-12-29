@@ -3,6 +3,7 @@
 // Só conta, sem tocar no celular, pra dar pra testar. Quem agenda é o native.js.
 import { parseKey, dkey, addDays } from './util.js';
 import { nextDose, medLabel } from './remedio-datas.js';
+import { ciclo, divide, mimoDo, TPM } from './ciclo.js';
 
 // quantas vezes pra frente cada remédio fica agendado (abrir o app renova)
 const VEZES = { diario: 21, semanal: 8, mensal: 4, trimestral: 3, hoje: 1 };
@@ -39,6 +40,14 @@ export function agenda({ couple, me, partner, pId, pNick }, agora = Date.now()) 
     if (me.birthday) { const k = proxima(me.birthday, hoje); add('meu' + k, k, '09:00', 'feliz aniversário!', 'hoje o dia é todo seu', 'home'); }
   }
   if (quer('mimos')) for (const [id, l] of Object.entries(couple.letters || {})) if (l.to === me.id && l.unlockAt && l.unlockAt >= hoje) add('carta' + id + l.unlockAt, l.unlockAt, '09:00', 'uma carta de ' + pNick + ' já pode ser aberta', l.title, 'cartas');
+
+  // dias mais sensíveis do par, só se ele deixou avisar. O texto não conta o motivo
+  const c = quer('cuidado') && divide(partner) && ciclo(couple.logs, pId, hoje);
+  if (c) {
+    const antes = addDays(c.proxima, -TPM), dois = addDays(c.inicio, 1);
+    add('cuida' + antes, antes, '10:00', 'modo carinho ligado', pNick + ' pode ficar mais sensível nos próximos dias. Ideia: ' + mimoDo(antes, partner)[4], 'calendario');
+    add('cuida' + dois, dois, '10:00', 'hoje pode ser um dia puxado', 'um cuidado pra ' + pNick + ': ' + mimoDo(dois, partner)[4], 'calendario');
+  }
 
   return out.sort((a, b) => a.at - b.at).slice(0, 150);
 }

@@ -1,13 +1,16 @@
 // src/screens/Days.jsx
 // calendário, registro do dia, lembretes e pergunta do dia
-import { useState } from 'preact/hooks';
-import { Svg, Pix, Seg, Sheet, Avatar, Empty, DateField, Check, Marcado } from '../ui.jsx';
+import { useState, useMemo } from 'preact/hooks';
+import { Svg, Pix, Seg, Sheet, Avatar, Empty, DateField, Check, Marcado, Fala } from '../ui.jsx';
 import { IC } from '../assets.js';
 import * as D from '../data.js';
 import { MONTHS, MON3, WEEK, pad, dkey, parseKey, addDays, fmtShort } from '../util.js';
 import { questionFor } from '../seed.js';
 import { Px, iconOf } from '../regicons.jsx';
-import { HUMOR_F, HUMOR_M, cartasPara, abreCarta } from '../humores.js';
+import { HUMOR_F, HUMOR_M, cartasPara, nomeHumor } from '../humores.js';
+import { ciclo, comecos, divide, sensivel, mimoDo, recado } from '../ciclo.js';
+import { historico } from '../historico.js';
+import { useAlvo, irPara } from '../alvo.js';
 import { Remedios, medLabel } from '../remedios.jsx';
 
 // dia escolhido, compartilhado entre calendário e registro
@@ -51,7 +54,51 @@ function dayInfo(ctx, key) {
     if (p && p.birthday && p.birthday.slice(5) === key.slice(5)) ev.push({ t: 'aniversário ' + (p.id === me.id ? 'seu' : 'de ' + ctx.pName), kind: 'aniversário', color: '#F5A06E', cake: true });
   });
   Object.values(couple.rems || {}).forEach((r) => { if (r.date === key) ev.push({ t: r.text, kind: 'lembrete pra ' + ctx.nameOf(r.to) + ' · ' + r.time, color: '#7552C9', bell: true }); });
+  Object.entries(couple.letters || {}).forEach(([id, l]) => { if (l.unlockAt === key) ev.push({ t: l.title, kind: 'carta que abre neste dia', env: id }); });
   return ev;
+}
+
+const FASE = {
+  menstruacao: ['menstruação', 'corpo pedindo descanso'], depois: ['depois da menstruação', 'a energia costuma voltar'], meio: ['meio do ciclo', 'costumam ser os dias mais animados'],
+  segunda: ['segunda metade', 'o ritmo começa a baixar'], tpm: ['dias de TPM', 'tudo pode vir um pouco mais forte']
+};
+// previsão do dia: em que parte do ciclo está e como o humor costuma ficar
+function CicloCard({ c, k, quem, dela, pNick }) {
+  const f = c.faseDe(k), { lista, dias } = c.humores(k), hoje = dkey();
+  if (!f) return null;
+  const falta = -c.atraso;
+  return (
+    <div class="card-flat ciclo">
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+        <span class="tile"><Px n="gota1" w={28} /></span>
+        <span style={{ flex: 1, minWidth: 0 }}><span class="h" style={{ display: 'block', fontSize: 18, lineHeight: 1.15 }}>{FASE[f][0]}{dela ? ' de ' + pNick : ''}</span><span style={{ fontSize: 13 }}>{FASE[f][1]}</span></span>
+      </div>
+      <span style={{ fontSize: 13 }}>{k === hoje ? 'como o humor pode estar hoje' : 'como o humor pode estar neste dia'}</span>
+      {lista.slice(0, 4).map(({ h, pct }) => (
+        <div key={h} class="chance"><Px n={iconOf(h)} w={24} /><span>{nomeHumor(h, quem.pronoun)}</span><span class="bar"><span style={{ width: pct + '%' }} /></span><b>{pct}%</b></div>
+      ))}
+      {dela && sensivel(c, k) && <span class="soft" style={{ padding: '9px 12px', fontSize: 13.5, display: 'flex', alignItems: 'center', gap: 10 }}><Pix src={IC.heart} w={22} />ideia: {mimoDo(k, quem)[4]}</span>}
+      <span class="hint">{falta > 0 ? 'próxima menstruação por volta de ' + fmtShort(c.proxima) : 'a menstruação pode vir a qualquer dia'}. {dias ? 'Estimativa com ' + dias + (dias === 1 ? ' registro' : ' registros') + ' de dias parecidos' : 'Estimativa geral, melhora conforme os registros'}. Não serve pra evitar gravidez.</span>
+    </div>
+  );
+}
+
+// tudo que aconteceu no app naquele dia. Tocar leva até a coisa
+function Historia({ itens, nav }) {
+  const [tudo, setTudo] = useState(false);
+  return (
+    <div class="card-flat" style={{ padding: '10px 14px 4px' }}>
+      <span class="h" style={{ fontSize: 18 }}>o que rolou neste dia</span>
+      {(tudo ? itens : itens.slice(0, 6)).map((x, i) => (
+        <button key={i} class="row" onClick={() => irPara(nav, x.tela, x.id)}>
+          <span class="tile" style={{ overflow: 'hidden' }}>{x.img ? <img src={x.img} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : <Pix src={IC[x.ic]} w={25} />}</span>
+          <span class="tx"><b>{x.t}</b>{(x.pergunta || x.sub) && <span class="corta">{x.pergunta ? questionFor(x.id) : x.sub}</span>}</span>
+          <span style={{ fontSize: 12.5, color: 'var(--muted)' }}>{x.hora}</span><Svg n="next" w={9} />
+        </button>
+      ))}
+      {!tudo && itens.length > 6 && <button class="link" style={{ width: '100%' }} onClick={() => setTudo(true)}>ver mais {itens.length - 6}</button>}
+    </div>
+  );
 }
 
 export function Calendario({ ctx }) {
@@ -73,6 +120,10 @@ export function Calendario({ ctx }) {
   const shift = (n) => { let mm = m + n, yy = y; if (mm < 0) { mm = 11; yy--; } if (mm > 11) { mm = 0; yy++; } setYm([yy, mm]); };
 
   const events = dayInfo(ctx, sel);
+  const hist = useMemo(() => historico(ctx), [couple, ctx.photos, pNick]);
+  // o ciclo de quem menstrua: o meu, ou o do outro se ele divide a previsão
+  const dono = me.cycles ? me : divide(partner) ? partner : null;
+  const c = useMemo(() => dono && ciclo(logs, dono.id, today), [logs, dono && dono.id, today]);
   const people = [[me, myId, 'você'], [partner, pId, pNick]];
   // o dia de cada um, um assunto por linha: humor, corpo, ciclo, libido e remédios
   const summarize = (who) => {
@@ -114,7 +165,7 @@ export function Calendario({ ctx }) {
           {cells.map((k, i) => {
             if (!k) return <span key={'b' + i} />;
             const info = dayInfo(ctx, k), L = logs[k] || {}, dd = parseKey(k).getDate();
-            const star = info.some((e) => !e.cake && !e.bell), gold = info.some((e) => e.gold), bell = info.some((e) => e.bell), cake = info.some((e) => e.cake);
+            const star = info.some((e) => !e.cake && !e.bell && !e.env), gold = info.some((e) => e.gold), bell = info.some((e) => e.bell), cake = info.some((e) => e.cake);
             const per = bleeds(logs, k, ids), spot = !per && ids.some((id) => (L[id] || {}).fluxo);
             const love = ((L.casal || {}).sexo || []).some((x) => x !== 'não fizemos');
             const marks = [
@@ -125,9 +176,9 @@ export function Calendario({ ctx }) {
             const faces = [myId, pId].map((id) => ((L[id] || {}).humor || []).slice(-1)[0]);
             const edge = (n) => !bleeds(logs, addDays(k, n), ids), col = i % 7;
             return (
-              <button key={k} onClick={() => setSel(k)} aria-label={dd + ' de ' + MONTHS[m] + (per ? ', menstruação' : '') + (faces[0] ? ', você: ' + faces[0] : '') + (faces[1] ? ', ' + pNick + ': ' + faces[1] : '')} aria-pressed={k === sel ? 'true' : 'false'}
-                class={'day' + (per ? ' per' : '') + (per && (col === 0 || dd === 1 || edge(-1)) ? ' a' : '') + (per && (col === 6 || dd === nDays || edge(1)) ? ' z' : '') + (k === today ? ' today' : '') + (k === sel ? ' sel' : '')}>
-                <span class="n">{dd}</span><span class="fs">{faces.map((f, j) => <span key={j}>{f && <Px n={iconOf(f)} w={17} />}</span>)}</span><span class="m">{marks}</span>
+              <button key={k} onClick={() => setSel(k)} aria-label={dd + ' de ' + MONTHS[m] + (per ? ', menstruação' : c && c.previsto(k) ? ', menstruação prevista' : '') + (hist[k] ? ', ' + hist[k].length + (hist[k].length === 1 ? ' momento' : ' momentos') : '') + (faces[0] ? ', você: ' + faces[0] : '') + (faces[1] ? ', ' + pNick + ': ' + faces[1] : '')} aria-pressed={k === sel ? 'true' : 'false'}
+                class={'day' + (per ? ' per' : c && c.previsto(k) ? ' prev' : '') + (per && (col === 0 || dd === 1 || edge(-1)) ? ' a' : '') + (per && (col === 6 || dd === nDays || edge(1)) ? ' z' : '') + (k === today ? ' today' : '') + (k === sel ? ' sel' : '')}>
+                {hist[k] && <i class="tem" />}<span class="n">{dd}</span><span class="fs">{faces.map((f, j) => <span key={j}>{f && <Px n={iconOf(f)} w={17} />}</span>)}</span><span class="m">{marks}</span>
               </button>
             );
           })}
@@ -135,6 +186,8 @@ export function Calendario({ ctx }) {
         <div class="legend" aria-hidden="true">
           <span><Px n="feliz" w={16} />humor: você à esquerda, {pNick} à direita</span>
           <span><i style={{ width: 18, height: 12, borderRadius: 4, background: '#FBD0DA' }} />menstruação</span>
+          {c && <span><i class="day prev" style={{ width: 18, height: 12, borderRadius: 4 }} />previsão</span>}
+          <span><i class="tem" style={{ position: 'static' }} />tem história</span>
           <span><Svg n="heart" w={12} color="#E0245E" />intimidade</span><span><Svg n="star" w={12} color="var(--strong)" />data</span><span><Svg n="bell" w={12} color="#7552C9" />lembrete</span>
         </div>
       </div>
@@ -148,8 +201,8 @@ export function Calendario({ ctx }) {
         <button class="btn-dash" style={{ width: 'auto', flex: 'none', height: 40, padding: '0 10px', fontSize: 13, gap: 6 }} aria-label="data importante" onClick={() => setEvOpen(true)}><Svg n="plus" w={11} />data</button>
         </div>
         {events.length > 0 && <div style={{ margin: '-4px 0' }}>{events.map((e, i) => (
-          <div key={i} class="row" style={{ minHeight: 46, padding: '3px 0' }}>
-            <span class="tile" style={{ width: 36, height: 36 }}><Pix src={e.cake ? IC.party : e.bell ? IC.bell : e.gold ? IC.trophy : IC.star} w={22} /></span>
+          <div key={i} class="row" role={e.env ? 'button' : undefined} onClick={e.env ? () => irPara(nav, 'cartas', e.env) : undefined} style={{ minHeight: 46, padding: '3px 0' }}>
+            <span class="tile" style={{ width: 36, height: 36 }}><Pix src={e.env ? IC.envelope : e.cake ? IC.party : e.bell ? IC.bell : e.gold ? IC.trophy : IC.star} w={22} /></span>
             <span class="tx" style={{ gap: 0 }}><b>{e.t}</b><span>{e.kind}</span></span>
           </div>
         ))}</div>}
@@ -178,6 +231,9 @@ export function Calendario({ ctx }) {
         ))}
       </div>
 
+      {c && sel >= today && <CicloCard key={sel} c={c} k={sel} quem={dono} dela={dono.id !== myId} pNick={pNick} />}
+      {hist[sel] && <Historia key={'h' + sel} itens={hist[sel]} nav={nav} />}
+
       {evOpen && (
         <Sheet title="data importante" onClose={closeEv}>
             <span style={{ fontSize: 12.5, fontWeight: 500, lineHeight: 1.4 }}>uma data que vocês querem lembrar pra sempre: aniversário de namoro, viagem, show, o dia do pedido…</span>
@@ -203,7 +259,7 @@ export function Calendario({ ctx }) {
 }
 
 export function Registro({ ctx }) {
-  const { couple, me, myId, back, pNick, nav } = ctx;
+  const { couple, me, myId, pId, back, pNick, nav, toast } = ctx;
   const list = cats(me);
   const [sel, setSelS] = useState(getSel() > dkey() ? dkey() : getSel());
   const setSel = (k) => { SEL = { k, on: dkey() }; setSelS(k); };
@@ -216,6 +272,17 @@ export function Registro({ ctx }) {
   const setField = (field, val, who = myId) => {
     const visto = 'ganka-dia-' + myId, novo = sel === dkey() && val && val.length && localStorage.getItem(visto) !== sel;
     if (novo) localStorage.setItem(visto, sel);
+    if (field === 'fluxo' && sel === dkey()) {
+      const id = 'ciclo' + sel.replace(/-/g, ''), rems = couple.rems || {}, desce = val && val !== 'escape', x = comecos(couple.logs, myId).slice(-1)[0];
+      // primeiro dia: vai um recado com jeitinho, como lembrete. Um por ciclo
+      if (desce && divide(me) && !rems[id] && (!x || x.k === sel || addDays(x.k, x.dias + 2) < sel)) {
+        const q = new Date(), texto = recado(sel, me);
+        D.patchCouple({ ['rems.' + id]: { text: texto, to: pId, from: myId, date: sel, time: pad(q.getHours()) + ':' + pad(q.getMinutes()), done: false, at: Date.now(), auto: 'ciclo' }, ['logs.' + sel + '.' + who + '.' + field]: val }, ['rems', id]);
+        return toast('avisei ' + pNick + ' com jeitinho: “' + texto + '”');
+      }
+      // marcou sem querer e tirou: o recado sai junto
+      if (!desce && rems[id] && !rems[id].done) D.patchCouple({ ['rems.' + id]: D.delField() });
+    }
     return D.patchCouple({ ['logs.' + sel + '.' + who + '.' + field]: val }, novo ? ['dia', sel] : null);
   };
   const sunday = addDays(sel, -sd.getDay()), today = dkey();
@@ -270,7 +337,7 @@ export function Registro({ ctx }) {
       </div>
       {cat === 'humor' && section('humor', 'como você se sentiu', 'humor', ela ? REG.humorF : REG.humorM)}
       {cat === 'humor' && sel === today && cartasPara(couple, myId, L.humor || [], today).slice(0, 3).map((l) => (
-        <button key={l.id} class="card in" onClick={() => { abreCarta(l.id); nav('cartas'); }} style={{ padding: 12, display: 'flex', alignItems: 'center', gap: 12, textAlign: 'left', color: 'var(--deep)', boxShadow: '0 0 0 3px var(--accent)' }}>
+        <button key={l.id} class="card in" onClick={() => irPara(nav, 'cartas', l.id)} style={{ padding: 12, display: 'flex', alignItems: 'center', gap: 12, textAlign: 'left', color: 'var(--deep)', boxShadow: '0 0 0 3px var(--accent)' }}>
           <span class="tile"><Pix src={IC.envHeart} w={28} /></span>
           <span style={{ flex: 1, minWidth: 0 }}><span class="h" style={{ display: 'block', fontSize: 17, lineHeight: 1.15 }}>{pNick} deixou uma carta pra agora</span><span style={{ fontSize: 13 }}>{l.title}</span></span>
           <Svg n="next" w={9} />
@@ -287,6 +354,7 @@ export function Registro({ ctx }) {
 
 export function Lembretes({ ctx }) {
   const { couple, myId, pId, pNick, nameOf, toast } = ctx;
+  const [pedida, alvo] = useAlvo('lembretes');
   // depois das 20h o padrão já é amanhã
   const [f, setF] = useState({ text: '', to: pId, date: new Date().getHours() < 20 ? dkey() : addDays(dkey(), 1), time: '20:00' });
   const all = Object.entries(couple.rems || {}).map(([id, r]) => ({ id, ...r })).sort((a, b) => (a.done - b.done) || (a.date + a.time).localeCompare(b.date + b.time));
@@ -318,8 +386,8 @@ export function Lembretes({ ctx }) {
       {all.map((r) => {
         const p = r.date.split('-');
         return (
-          <div key={r.id} class="card-flat in" style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 14px', opacity: r.done ? 0.6 : 1 }}>
-            <button role="checkbox" aria-checked={r.done ? 'true' : 'false'} aria-label={'Feito: ' + r.text} onClick={() => D.patchCouple({ ['rems.' + r.id + '.done']: !r.done })}
+          <div key={r.id} ref={r.id === pedida ? alvo : null} class="card-flat in" style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 14px', opacity: r.done ? 0.6 : 1 }}>
+            <button role="checkbox" aria-checked={r.done ? 'true' : 'false'} aria-label={'Feito: ' + r.text} onClick={() => D.patchCouple({ ['rems.' + r.id + '.done']: !r.done, ['rems.' + r.id + '.doneAt']: r.done ? 0 : Date.now() })}
               style={{ width: 44, height: 44, flex: 'none', border: 'none', background: 'transparent', padding: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
               <Check w={33} off={!r.done} />
             </button>
@@ -338,13 +406,15 @@ export function Lembretes({ ctx }) {
 }
 
 export function Pergunta({ ctx }) {
-  const { couple, myId, pId, pNick } = ctx;
+  const { couple, me, partner, myId, pId, pNick } = ctx;
   const today = dkey();
   const a = (couple.answers || {})[today] || {};
   const [inp, setInp] = useState('');
   const answered = !!a[myId];
   const answer = async () => { const v = inp.trim(); if (!v) return; await D.patchCouple({ ['answers.' + today + '.' + myId]: v }, ['pergunta', today]); setInp(''); };
-  const past = Object.entries(couple.answers || {}).filter(([k, v]) => k < today && v[myId] && v[pId]).sort((x, y) => y[0].localeCompare(x[0])).slice(0, 10);
+  const [pedida, alvo] = useAlvo('pergunta');
+  const past = Object.entries(couple.answers || {}).filter(([k, v]) => k < today && ((v[myId] && v[pId]) || (k === pedida && v[myId]))).sort((x, y) => y[0].localeCompare(x[0]));
+  const [ate, setAte] = useState(Math.max(10, past.findIndex(([k]) => k === pedida) + 1));
   return (
     <>
       <div style={{ background: 'var(--deep)', color: '#fff', borderRadius: 10, padding: '22px 20px', display: 'flex', flexDirection: 'column', gap: 8, position: 'relative', overflow: 'hidden' }}>
@@ -360,34 +430,30 @@ export function Pergunta({ ctx }) {
           </>
         ) : (
           <>
-            <span style={{ fontSize: 12, fontWeight: 600 }}>sua resposta</span>
-            <span style={{ fontSize: 15, fontWeight: 600, lineHeight: 1.45 }}>{a[myId]}</span>
+            <Fala meu person={me} nome="você">{a[myId]}</Fala>
+            <Fala person={partner} nome={pNick}>{a[pId] || <i>{pNick} ainda não respondeu. Quando responder, aparece aqui.</i>}</Fala>
           </>
         )}
       </div>
-      <div class="soft" style={{ position: 'relative', padding: 16, display: 'flex', flexDirection: 'column', gap: 6, overflow: 'hidden', minHeight: 80 }}>
-        <span style={{ fontSize: 12, fontWeight: 600 }}>resposta de {pNick}</span>
-        {answered ? (
-          <span class="pop" style={{ fontSize: 15, fontWeight: 600, lineHeight: 1.45 }}>{a[pId] || pNick + ' ainda não respondeu. Quando responder, aparece aqui.'}</span>
-        ) : (
-          <>
-            <span aria-hidden="true" style={{ fontSize: 15, fontWeight: 600, lineHeight: 1.45, filter: 'blur(7px)', opacity: 0.6 }}>{a[pId] ? 'uma resposta bem fofa escondidinha aqui' : 'ainda sem resposta por aqui'}</span>
-            <span style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, fontSize: 13, fontWeight: 600, color: 'var(--strong)', padding: 10, textAlign: 'center' }}>
-              <Svg n="lock" w={16} /> {a[pId] ? pNick + ' já respondeu! Responda pra ver' : 'responda pra ver a de ' + pNick}
-            </span>
-          </>
-        )}
-      </div>
+      {!answered && (
+        <Fala person={partner} nome={pNick}>
+          <span class="lacre">
+            <span aria-hidden="true">{a[pId] ? 'uma resposta bem fofa escondidinha aqui' : 'ainda sem resposta por aqui'}</span>
+            <span><Svg n="lock" w={16} /> {a[pId] ? pNick + ' já respondeu! Responda pra ver' : 'responda pra ver a de ' + pNick}</span>
+          </span>
+        </Fala>
+      )}
       <span style={{ fontSize: 12, fontWeight: 600, textAlign: 'center' }}>amanhã tem pergunta nova</span>
       {past.length > 0 && <span class="h" style={{ fontSize: 17, fontWeight: 700, marginTop: 6 }}>respostas de antes</span>}
-      {past.map(([k, v]) => (
-        <div key={k} class="card-flat" style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 6 }}>
-          <span style={{ fontSize: 11, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '.6px' }}>{fmtShort(k)}</span>
-          <span class="h" style={{ fontSize: 14, fontWeight: 700 }}>{questionFor(k)}</span>
-          <span style={{ fontSize: 13, fontWeight: 500 }}><strong>você:</strong> {v[myId]}</span>
-          <span style={{ fontSize: 13, fontWeight: 500 }}><strong>{pNick}:</strong> {v[pId]}</span>
+      {past.slice(0, ate).map(([k, v]) => (
+        <div key={k} ref={k === pedida ? alvo : null} class="card-flat conversa">
+          <span class="label">{fmtShort(k)}</span>
+          <span class="h" style={{ fontSize: 18, lineHeight: 1.2 }}>{questionFor(k)}</span>
+          <Fala meu person={me} nome="você">{v[myId]}</Fala>
+          <Fala person={partner} nome={pNick}>{v[pId] || <i>não respondeu</i>}</Fala>
         </div>
       ))}
+      {past.length > ate && <button class="link" onClick={() => setAte(ate + 20)}>ver respostas mais antigas</button>}
     </>
   );
 }

@@ -8,6 +8,7 @@ import * as D from '../data.js';
 import { isNative } from '../native.js';
 import { escolheNaGaleria, cancelaEscolha, deArquivo } from '../midia.js';
 import { MON3 } from '../util.js';
+import { useAlvo } from '../alvo.js';
 
 const relogio = (s) => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
 const dia = (ms) => { const d = new Date(ms); return d.getDate() + ' ' + MON3[d.getMonth()]; };
@@ -107,7 +108,7 @@ export function Album({ ctx }) {
   const [up, setUp] = useState(null); // { tipo, blob, capa, url, cap, de }
   const [pct, setPct] = useState(null); // preparando o arquivo escolhido
   const [envio, setEnvio] = useState(-1);
-  const [ver, setVer] = useState(null);
+  const [ver, setVer] = useState(useAlvo('album')[0]);
   const fileRef = useRef(), vivo = useRef(true);
   useEffect(() => () => { vivo.current = false; }, []);
   useEffect(() => () => { if (up && up.url) URL.revokeObjectURL(up.url); }, [up && up.url]);

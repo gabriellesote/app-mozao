@@ -13,6 +13,7 @@ import { agenda } from './agenda.js';
 import { bichoDe } from './bichos.jsx';
 import { APP_VERSION, NATIVE_VERSION } from './version.js';
 import { firstName, dkey, nickOf } from './util.js';
+import { lidaEm } from './humores.js';
 import { SLOTS } from './screens/Config.jsx';
 
 // estes o app já mostra na tela quando está aberto (mais abaixo); os outros ele mostra quando o aviso chega
@@ -133,6 +134,10 @@ export default function App() {
     });
     Object.entries(couple.letters || {}).forEach(([id, l]) => {
       if (l.to === me.id && !prev.letters[id]) { next.letters = { ...next.letters, [id]: 1 }; if (Date.now() - l.at < 86400000) alert(pNick + ' te escreveu uma carta', l.title, 'letter' + id); }
+    });
+    Object.entries(couple.letters || {}).forEach(([id, l]) => {
+      const q = l.from === me.id && lidaEm(l);
+      if (q && (prev.lidas || {})[id] !== q) { next.lidas = { ...next.lidas, [id]: q }; if (Date.now() - q < 7 * 86400000) alert(pNick + ' leu a sua carta até o fim', l.title, 'lida' + id); }
     });
     Object.entries(couple.rems || {}).forEach(([id, r]) => {
       if (r.to === me.id && r.from !== me.id && !prev.rems[id]) { next.rems = { ...next.rems, [id]: 1 }; if (Date.now() - (r.at || 0) < 86400000) alert('lembrete de ' + pNick, r.text, 'remn' + id); }

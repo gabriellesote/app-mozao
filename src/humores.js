@@ -18,7 +18,7 @@ export function cartasPara(couple, myId, humores, hoje) {
     .filter((l) => l.para).sort((a, b) => (b.at || 0) - (a.at || 0));
 }
 
-// carta que já deve aparecer aberta quando a tela das cartas abrir
-let abrir = null;
-export const abreCarta = (id) => { abrir = id; };
-export const cartaPedida = () => { const x = abrir; abrir = null; return x; };
+// quando o outro leu até o fim. Se o texto mudou depois, precisa ler de novo
+export const lidaEm = (l) => { const q = (l.lidas || []).slice(-1)[0] || 0; return q >= (l.textoEm || l.at || 0) ? q : 0; };
+// o nome do humor no jeito de falar da pessoa
+export const nomeHumor = (h, pronoun) => (pronoun === 'ele' && HUMOR_M[HUMOR_F.indexOf(h)]) || h;
