@@ -12,6 +12,7 @@ import { ciclo, divide, sensivel, mimoDo } from '../ciclo.js';
 import { historico } from '../historico.js';
 import { nesteDia } from '../retro.js';
 import { irPara } from '../alvo.js';
+import { semanaDe } from '../treinos.js';
 
 // com 3 dígitos ou mais as plaquinhas encolhem pra caber no cartão
 const Digits = ({ n }) => {
@@ -49,6 +50,8 @@ const IDEAS = [
   ['juntos', IC.sparkle, 'escolham algo pra fazer', 'e marquem quando rolar'], ['lembretes', IC.bell, 'manda um lembrete', 'um cuidado na hora certa'],
   ['conquistas', IC.trophy, 'relembra uma conquista', 'a história de vocês']
 ];
+// "você 2 de 3 · Vida 1 de 4"
+const placar = ({ treinos, me, partner, myId, pId, pNick }) => [['você', myId, me], [pNick, pId, partner]].map(([n, id, p]) => { const d = semanaDe(treinos, id).dias.size, m = (p && p.treinoMeta) || 0; return n + ' ' + (m ? d + ' de ' + m : d + (d === 1 ? ' dia' : ' dias')); }).join(' · ');
 const Row = ({ icon, t, sub, onClick }) => (
   <button class="row" onClick={onClick}>
     <span class="tile"><Pix src={icon} w={26} /></span>
@@ -68,7 +71,7 @@ export function Home({ ctx }) {
   const myLog = ((couple.logs || {})[today] || {})[myId];
   const cuida = divide(ctx.partner) && sensivel(ciclo(couple.logs, pId, today), today);
   const idea = IDEAS[Math.floor(parseKey(today).getTime() / 86400000) % IDEAS.length];
-  const hist = useMemo(() => historico(ctx), [couple, ctx.photos, pNick]), volta = nesteDia(hist, today);
+  const hist = useMemo(() => historico(ctx), [couple, ctx.photos, ctx.treinos, pNick]), volta = nesteDia(hist, today);
   // nos primeiros dias do mês, o resumo do que passou
   const passou = addDays(today.slice(0, 8) + '01', -1).slice(0, 7), pronto = +today.slice(8) <= 5 && Object.keys(hist).some((k) => k.startsWith(passou));
   const apps = [
@@ -111,6 +114,7 @@ export function Home({ ctx }) {
       <div class="sec"><span class="h" style={{ fontSize: 19 }}>pra hoje</span></div>
       <div class="card-flat" style={{ padding: '2px 14px' }}>
         <Row icon={IC.envHeart} t={questionFor(today)} sub={'pergunta do dia · ' + (ans[myId] && ans[pId] ? 'vocês dois já responderam' : ans[myId] ? 'esperando ' + pNick : 'responda pra ver a de ' + pNick)} onClick={() => nav('pergunta')} />
+        <Row icon={IC.halter} t="treinos da semana" sub={placar(ctx)} onClick={() => nav('treino')} />
         {pronto && <Row icon={IC.star} t={'o resumo de ' + MONTHS[+passou.slice(5) - 1] + ' ficou pronto'} sub="fotos, humores e o que vocês fizeram" onClick={() => irPara(nav, 'retro', passou)} />}
         {cuida && <Row icon={IC.heart} t={'um dia pra mimar ' + pNick} sub={mimoDo(today, ctx.partner)[4]} onClick={() => nav('calendario')} />}
         {date && <Row icon={date.cake ? IC.party : IC.star} t={date.t} sub={date.when} onClick={() => nav('calendario')} />}
@@ -164,6 +168,7 @@ export function Nos({ ctx }) {
           <span class="tx"><b>fazer juntos</b><span>{next ? 'que tal: ' + next.title.toLowerCase() : 'coloquem ideias novas'}</span>{progress(done, bucket.length)}</span>
           <span style={{ fontSize: 14 }}>{done}/{bucket.length}</span>
         </button>
+        <Row icon={IC.halter} t="treinos" sub={'essa semana: ' + placar(ctx)} onClick={() => nav('treino')} />
         <Row icon={IC.flower} t="roleta do date" sub={places ? places + (places === 1 ? ' lugar' : ' lugares') + ' na roleta' : 'coloquem os lugares que querem ir'} onClick={() => nav('roleta')} />
       </div>
 

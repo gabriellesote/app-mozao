@@ -19,9 +19,9 @@ export function Retro({ ctx }) {
   const [ym, setYm] = useState(useAlvo('retro')[0] || agora);
   const [y, m] = ym.split('-').map(Number);
   const anda = (n) => { const d = new Date(y, m - 1 + n, 1); setYm(d.getFullYear() + '-' + pad(d.getMonth() + 1)); };
-  const r = useMemo(() => resumoDoMes(ctx, historico(ctx), ym), [couple, photos, ym]);
+  const r = useMemo(() => resumoDoMes(ctx, historico(ctx), ym), [couple, photos, ctx.treinos, ym]);
   const nums = [[r.fotos.length, 'camera', 'lembrança guardada', 'lembranças guardadas'], [r.cartas, 'envelope', 'carta escrita', 'cartas escritas'], [r.lembrei[0] + r.lembrei[1], 'thought', '“lembrei de você”', '“lembrei de você”'],
-    [r.perguntas, 'chat', 'pergunta respondida pelos dois', 'perguntas respondidas pelos dois'], [r.juntos, 'sparkle', 'coisa feita juntos', 'coisas feitas juntos'], [r.vales, 'gift', 'vale resgatado', 'vales resgatados']].filter(([n]) => n);
+    [r.perguntas, 'chat', 'pergunta respondida pelos dois', 'perguntas respondidas pelos dois'], [r.juntos, 'sparkle', 'coisa feita juntos', 'coisas feitas juntos'], [r.treinos, 'halter', 'treino feito', 'treinos feitos'], [r.vales, 'gift', 'vale resgatado', 'vales resgatados']].filter(([n]) => n);
   return (
     <>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>

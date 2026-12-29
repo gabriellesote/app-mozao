@@ -235,9 +235,16 @@ export function watchPhotos(cb) {
   const q = query(collection(db, 'couples', CID, 'photos'), orderBy('at', 'desc'), limit(400));
   return onSnapshot(q, (s) => cb(s.docs.map((d) => ({ id: d.id, ...d.data() }))), () => cb([]));
 }
-export async function addMidia(blob, info, onPct, avisa = true) {
+// Treinos. couples/<c>/treinos/<id>, um documento por treino. Com foto, ela vai em pedaços igual às do álbum
+export function watchTreinos(cb) {
+  const q = query(collection(db, 'couples', CID, 'treinos'), orderBy('at', 'desc'), limit(400));
+  return onSnapshot(q, (s) => cb(s.docs.map((d) => ({ id: d.id, ...d.data() }))), () => cb([]));
+}
+export const addTreino = (x) => soon(setDoc(doc(collection(db, 'couples', CID, 'treinos')), { ...x, by: currentUid(), at: Date.now() }));
+export const mudaTreino = (id, x) => soon(updateDoc(doc(db, 'couples', CID, 'treinos', id), x));
+export async function addMidia(blob, info, onPct, avisa = true, col = 'photos') {
   if (navigator.onLine === false) throw fail('sem internet agora. Tenta de novo quando conectar');
-  const cid = CID, me = currentUid(), ref = doc(collection(db, 'couples', cid, 'photos')), n = Math.ceil(blob.size / PARTE);
+  const cid = CID, me = currentUid(), ref = doc(collection(db, 'couples', cid, col)), n = Math.ceil(blob.size / PARTE);
   const c = await ate(getDoc(doc(db, 'couples', cid)), 20000);
   if (((c.data() || {}).midia || 0) + blob.size > ESPACO) throw fail('o álbum encheu. Apaga algum vídeo antigo pra caber mais');
   let i = 0;
@@ -274,10 +281,10 @@ export async function fetchMidia(p, onPct) {
   await guarda(p.id, blob);
   return blob;
 }
-export const reagir = (id, r) => soon(updateDoc(doc(db, 'couples', CID, 'photos', id), { ['reacoes.' + currentUid()]: r ? { r, at: Date.now() } : deleteField() }));
-export function delMidia(p) {
+export const reagir = (id, r, col = 'photos') => soon(updateDoc(doc(db, 'couples', CID, col, id), { ['reacoes.' + currentUid()]: r ? { r, at: Date.now() } : deleteField() }));
+export function delMidia(p, col = 'photos') {
   const w = writeBatch(db);
-  w.delete(doc(db, 'couples', CID, 'photos', p.id));
+  w.delete(doc(db, 'couples', CID, col, p.id));
   for (let i = 0; i < (p.n || 0); i++) w.delete(pdoc(CID, p.id, i));
   if (p.bytes) w.update(cdoc(), { midia: increment(-p.bytes) });
   esquece(p.id);

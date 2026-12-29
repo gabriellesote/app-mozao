@@ -35,7 +35,7 @@ export function resumoDoMes({ couple, photos, myId, pId }, hist, ym) {
   const cheio = dias.map((k) => [k, hist[k].length]).sort((a, b) => b[1] - a[1])[0];
   return {
     fotos: photos.filter((p) => dkey(new Date(p.at)).startsWith(ym)), cartas: n('envelope'), vales: itens.filter((x) => x.ic === 'gift').length, juntos: itens.filter((x) => x.ic === 'sparkle' && x.feito).length,
-    perguntas: Object.entries(couple.answers || {}).filter(([k, a]) => k.startsWith(ym) && a[myId] && a[pId]).length, conquistas: itens.filter((x) => x.ic === 'trophy'), lembrei: [soma(myId), soma(pId)],
+    perguntas: Object.entries(couple.answers || {}).filter(([k, a]) => k.startsWith(ym) && a[myId] && a[pId]).length, treinos: n('halter'), conquistas: itens.filter((x) => x.ic === 'trophy'), lembrei: [soma(myId), soma(pId)],
     eu: de(myId), par: de(pId), cheio: cheio ? { k: cheio[0], n: cheio[1] } : null, vazio: !itens.length && !logs.length
   };
 }

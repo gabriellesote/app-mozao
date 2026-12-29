@@ -365,3 +365,21 @@ html.typing .sheet { max-height: calc(94vh - var(--kb, 0px) - var(--safe-top)); 
 .nums > div { padding: 12px 10px; display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; font-size: 13px; line-height: 1.25; }
 .nums > div:last-child:nth-child(odd) { grid-column: 1 / -1; }
 .nums b { font-size: 30px; line-height: 1; font-weight: 600; }
+
+/* ---------- treinos ---------- */
+.treinou > span { display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 6px 0; border-radius: 12px; font-size: 12px; font-weight: 600; }
+.treinou > .hoje { background: var(--soft); }
+.treinou i { width: 30px; height: 30px; display: flex; align-items: center; justify-content: center; }
+.treinou i:empty::after { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+.placar { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.placar > div { padding: 11px; display: flex; flex-direction: column; gap: 7px; }
+.meta .wd { background: var(--soft); justify-content: center; }
+.meta .wd.on { background: var(--strong); }
+.feitos { display: flex; flex-wrap: wrap; gap: 6px; }
+.feitos > span { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 3px 11px; border-radius: 99px; background: var(--soft); font-size: 13px; font-weight: 600; }
+.flagra { position: relative; display: block; width: 100%; padding: 0; border: none; border-radius: 10px; overflow: hidden; background: var(--soft); }
+.flagra img { display: block; width: 100%; max-height: 300px; object-fit: cover; }
+.flagra span { position: absolute; inset: 0; margin: auto; width: 52px; height: 52px; border-radius: 50%; background: var(--card); display: flex; align-items: center; justify-content: center; }
+.minutos { display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 600; }
+.minutos > span { flex: 1; min-width: 0; }
+.minutos .input { width: 84px; flex: none; text-align: center; }

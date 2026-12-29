@@ -1,9 +1,10 @@
 // src/historico.js
 // o que aconteceu no app em cada dia, montado a partir das datas que cada coisa já guarda
 import { dkey, fmtTime } from './util.js';
+import { resumoTreino } from './treinos.js';
 
 const TIPO = { video: 'um vídeo', gif: 'um GIF' };
-export function historico({ couple, photos, myId, pId, pNick }) {
+export function historico({ couple, photos, treinos, myId, pId, pNick }) {
   const dias = {};
   const nome = (id) => (id === myId ? 'você' : pNick);
   const poe = (k, x) => { (dias[k] = dias[k] || []).push(x); };
@@ -22,12 +23,13 @@ export function historico({ couple, photos, myId, pId, pNick }) {
     (l.lidas || []).forEach((q) => add(q, 'envHeart', nome(l.to) + ' leu a carta até o fim', l.title, 'cartas', id));
   });
   (photos || []).forEach((p) => add(p.at, 'camera', nome(p.by) + ' guardou ' + (TIPO[p.tipo] || 'uma foto'), p.cap, 'album', p.id, { img: p.data }));
+  (treinos || []).forEach((t) => add(dkey(new Date(t.at)) === t.dia ? t.at : t.dia, 'halter', nome(t.by) + ' treinou', resumoTreino(t), 'treino', t.id, t.data ? { img: t.data } : {}));
   cada(couple.vales, (id, v) => {
     add(v.at, 'ticket', nome(v.from) + ' deu um vale', v.title, 'vales', id);
     add(v.redeemedAt, 'gift', nome(v.to) + ' resgatou um vale', v.title, 'vales', id);
   });
   cada(couple.rems, (id, r) => {
-    if ((r.from === pId && r.to === pId) || r.auto === 'capsula') return; // lembrete do outro pra si mesmo não interessa aqui
+    if ((r.from === pId && r.to === pId) || r.auto === 'capsula' || r.auto === 'treino') return; // lembrete do outro pra si mesmo não interessa aqui
     add(r.at, 'bell', nome(r.from) + (r.auto ? ' pediu um carinho extra' : ' criou um lembrete'), r.text, 'lembretes', id);
     if (r.done) add(r.doneAt, 'bell', nome(r.to) + ' cumpriu um lembrete', r.text, 'lembretes', id);
   });

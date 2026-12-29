@@ -52,7 +52,7 @@ function dayInfo(ctx, key) {
   [me, partner].forEach((p) => {
     if (p && p.birthday && p.birthday.slice(5) === key.slice(5)) ev.push({ t: 'aniversário ' + (p.id === me.id ? 'seu' : 'de ' + ctx.pName), kind: 'aniversário', color: '#F5A06E', cake: true });
   });
-  Object.values(couple.rems || {}).forEach((r) => { if (r.date === key) ev.push({ t: r.text, kind: 'lembrete pra ' + ctx.nameOf(r.to) + ' · ' + r.time, color: '#7552C9', bell: true }); });
+  Object.values(couple.rems || {}).forEach((r) => { if (r.date === key && r.auto !== 'treino') ev.push({ t: r.text, kind: 'lembrete pra ' + ctx.nameOf(r.to) + ' · ' + r.time, color: '#7552C9', bell: true }); });
   Object.entries(couple.letters || {}).forEach(([id, l]) => { if (l.unlockAt === key) ev.push({ t: l.title, kind: 'carta que abre neste dia', ic: 'envelope', env: ['cartas', id] }); });
   Object.entries(couple.capsulas || {}).forEach(([id, c]) => { if (c.abre === key && key >= dkey()) ev.push({ t: c.title, kind: 'cápsula do tempo que abre neste dia', ic: 'capsula', env: ['capsula', id] }); });
   return ev;
@@ -120,7 +120,7 @@ export function Calendario({ ctx }) {
   const shift = (n) => { let mm = m + n, yy = y; if (mm < 0) { mm = 11; yy--; } if (mm > 11) { mm = 0; yy++; } setYm([yy, mm]); };
 
   const events = dayInfo(ctx, sel);
-  const hist = useMemo(() => historico(ctx), [couple, ctx.photos, pNick]);
+  const hist = useMemo(() => historico(ctx), [couple, ctx.photos, ctx.treinos, pNick]);
   // o ciclo de quem menstrua: o meu, ou o do outro se ele divide a previsão
   const dono = me.cycles ? me : divide(partner) ? partner : null;
   const c = useMemo(() => dono && ciclo(logs, dono.id, today), [logs, dono && dono.id, today]);
@@ -358,7 +358,7 @@ export function Lembretes({ ctx }) {
   const [pedida, alvo] = useAlvo('lembretes');
   // depois das 20h o padrão já é amanhã
   const [f, setF] = useState({ text: '', to: pId, date: new Date().getHours() < 20 ? dkey() : addDays(dkey(), 1), time: '20:00' });
-  const all = Object.entries(couple.rems || {}).map(([id, r]) => ({ id, ...r })).sort((a, b) => (a.done - b.done) || (a.date + a.time).localeCompare(b.date + b.time));
+  const all = Object.entries(couple.rems || {}).map(([id, r]) => ({ id, ...r })).filter((r) => r.auto !== 'treino').sort((a, b) => (a.done - b.done) || (a.date + a.time).localeCompare(b.date + b.time));
   const add = async () => {
     if (!f.text.trim()) return;
     if (!f.date) return toast('confere a data: dia, mês e ano, tipo 22/12/2026');

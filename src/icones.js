@@ -1,6 +1,7 @@
 // src/icones.js
 // ícones do protótipo em texto: cada letra é uma cor (ver pixel.jsx), cada / é uma linha nova
 export default {
+  halter: '..kk...kk../.kvvk.kvvk./kkvvkkkvvkk/kVvvwwwvvVk/kkvvkkkvvkk/.kvvk.kvvk./..kk...kk..',
   capsula: 'kkkkkkkkkk/.kwwwwwwk./.kwwwwwwk./.kyyyyyyk./..kyyyyk../...kyyk.../...kywk.../..kwywwk../.kwwyywwk./.kwyyyywk./.kyyyyyyk./kkkkkkkkkk',
   envHeart: 'kkkkkkkkkkkk/kwkwwwwwwkwk/kwwkwwwwkwwk/kwwwkhhkwwwk/kwwwhhhhwwwk/kwwwwhhwwwwk/kwwwwwwwwwwk/kkkkkkkkkkkk',
   camera: '...kkkk...../kkkkggkkkkkk/kgggggggghgk/kggkkkkggggk/kgkbbbbkgggk/kgkbwbbkgggk/kgkbbbbkgggk/kggkkkkggggk/kkkkkkkkkkkk',

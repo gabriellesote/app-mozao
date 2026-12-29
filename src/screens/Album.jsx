@@ -57,7 +57,7 @@ export function Player({ src, capa, w, h }) {
 }
 
 // ---------- o que está guardado, em tamanho grande ----------
-function Inteira({ p }) {
+export function Inteira({ p }) {
   const [src, setSrc] = useState(null), [pct, setPct] = useState(0), [err, setErr] = useState(''), [vez, setVez] = useState(0);
   useEffect(() => {
     if (!p.n) return; // foto antiga: já veio inteira
