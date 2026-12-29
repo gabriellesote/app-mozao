@@ -65,7 +65,7 @@ export function Sky() {
   );
 }
 
-export function Sheet({ title, onClose, children }) {
+export function Sheet({ title, onClose, children, cls = '' }) {
   const closeRef = useRef(onClose), bg = useRef(false); // bg: o toque começou no fundo escuro
   closeRef.current = onClose;
   useEffect(() => {
@@ -75,7 +75,7 @@ export function Sheet({ title, onClose, children }) {
   }, []);
   return (
     <div class="sheet-bg" onPointerDown={(e) => { bg.current = e.target === e.currentTarget; }} onClick={(e) => e.target === e.currentTarget && bg.current && onClose()}>
-      <div class="sheet" role="dialog" aria-modal="true" aria-label={title}>
+      <div class={'sheet ' + cls} role="dialog" aria-modal="true" aria-label={title}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
           <span class="h" style={{ fontSize: 20, fontWeight: 700 }}>{title}</span>
           <button class="icon-btn" aria-label="Fechar" onClick={onClose}><Svg n="x" w={14} /></button>
@@ -150,22 +150,4 @@ export function Empty({ icon, text }) {
       <span style={{ fontSize: 13, fontWeight: 600, lineHeight: 1.45 }}>{text}</span>
     </div>
   );
-}
-
-// reduz uma foto pra caber no banco grátis (JPEG ~ até 900px)
-export function shrinkImage(file, max = 900, quality = 0.72) {
-  return new Promise((res, rej) => {
-    const img = new Image();
-    const url = URL.createObjectURL(file);
-    img.onload = () => {
-      const s = Math.min(1, max / Math.max(img.width, img.height));
-      const c = document.createElement('canvas');
-      c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
-      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-      URL.revokeObjectURL(url);
-      res(c.toDataURL('image/jpeg', quality));
-    };
-    img.onerror = rej;
-    img.src = url;
-  });
 }

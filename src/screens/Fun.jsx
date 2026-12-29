@@ -1,7 +1,7 @@
 // src/screens/Fun.jsx
-// roleta do date, álbum e "lembrei de você"
+// roleta do date e "lembrei de você"
 import { useState, useRef, useEffect } from 'preact/hooks';
-import { Svg, Pix, Seg, Sheet, Empty, shrinkImage } from '../ui.jsx';
+import { Svg, Pix, Seg, Empty } from '../ui.jsx';
 import { IC } from '../assets.js';
 import * as D from '../data.js';
 import { countStats, dkey, fmtTime } from '../util.js';
@@ -85,59 +85,6 @@ export function Roleta({ ctx }) {
         </form>
       </div>
       <span style={{ fontSize: 12, fontWeight: 600, textAlign: 'center' }}>cada um só pode remover os lugares que adicionou</span>
-    </>
-  );
-}
-
-export function Album({ ctx }) {
-  const { photos, myId, pId, pNick, pPron, toast } = ctx;
-  const [tab, setTab] = useState('outro');
-  const [up, setUp] = useState(null); // { data, cap }
-  const [view, setView] = useState(null);
-  const [busy, setBusy] = useState(false);
-  const fileRef = useRef();
-  // "dele/dela" = fotos de quem você ama; "da gente" = fotos dos dois
-  const list = photos.filter((p) => (tab === 'nos' ? p.tab === 'nos' : p.tab === 'pessoa' && p.of === pId));
-  const pick = async (e) => {
-    const f = e.target.files && e.target.files[0];
-    e.target.value = '';
-    if (!f) return;
-    try { setUp({ data: await shrinkImage(f), cap: '' }); } catch (x) { toast('não consegui abrir essa foto'); }
-  };
-  const save = async () => {
-    setBusy(true);
-    try { await D.addPhoto({ data: up.data, cap: up.cap.trim(), tab: tab === 'nos' ? 'nos' : 'pessoa', of: tab === 'nos' ? '' : pId }); setUp(null); }
-    catch (x) { toast('a foto ficou grande demais ou a internet caiu. Tenta outra'); }
-    setBusy(false);
-  };
-  const tilts = ['rotate(-2deg)', 'rotate(2deg)', 'rotate(1.5deg)', 'rotate(-2.5deg)'];
-  return (
-    <>
-      <Seg items={[['outro', pPron === 'ele' ? 'dele' : 'dela'], ['nos', 'da gente']]} value={tab} onPick={setTab} />
-      {!list.length && <Empty icon={IC.camera} text={tab === 'nos' ? 'nenhuma foto de vocês dois ainda.' : 'guarda aqui as fotos favoritas de ' + pNick + '.'} />}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0,1fr))', gap: 14 }}>
-        {list.map((p, i) => (
-          <button key={p.id} onClick={() => setView(p)} style={{ background: '#fff', padding: '8px 8px 10px', borderRadius: 10, border: 'none', boxShadow: 'inset 0 0 0 3px rgba(255,255,255,.8), 4px 4px 0 var(--alt)', display: 'flex', flexDirection: 'column', gap: 8, transform: tilts[i % 4], marginTop: i % 2 ? 14 : 0, color: 'var(--deep)' }}>
-            <img src={p.data} alt={p.cap || 'foto'} style={{ width: '100%', height: 130, objectFit: 'cover', borderRadius: 8, border: '2px solid var(--alt)' }} />
-            {p.cap && <span style={{ fontSize: 12, fontWeight: 600, textAlign: 'center' }}>{p.cap}</span>}
-          </button>
-        ))}
-      </div>
-      <button class="btn-dash" onClick={() => fileRef.current.click()}><Svg n="plus" w={16} /> colocar foto</button>
-      <input ref={fileRef} type="file" accept="image/*" style={{ display: 'none' }} onChange={pick} />
-      {up && (
-        <Sheet title="nova foto" onClose={() => setUp(null)}>
-          <img src={up.data} alt="" style={{ width: '100%', maxHeight: 320, objectFit: 'contain', borderRadius: 10, background: '#fff' }} />
-          <label class="field">legenda (opcional)<input class="input" value={up.cap} maxLength={60} onInput={(e) => setUp({ ...up, cap: e.target.value })} placeholder="ex: aquele sorriso" /></label>
-          <button class="btn" onClick={save} disabled={busy}>{busy ? 'guardando…' : 'guardar no álbum'}</button>
-        </Sheet>
-      )}
-      {view && (
-        <Sheet title={view.cap || 'foto'} onClose={() => setView(null)}>
-          <img src={view.data} alt={view.cap || ''} style={{ width: '100%', borderRadius: 10 }} />
-          {view.by === myId && <button class="link" style={{ color: '#B3123F' }} onClick={async () => { await D.delPhoto(view.id); setView(null); }}>apagar esta foto</button>}
-        </Sheet>
-      )}
     </>
   );
 }

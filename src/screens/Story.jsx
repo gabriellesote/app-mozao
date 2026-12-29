@@ -1,11 +1,11 @@
 // src/screens/Story.jsx
-// conquistas, coisas pra fazer juntos, cartas "abra quando" e vale-presentes
+// conquistas, coisas pra fazer juntos e vale-presentes
 import { useState } from 'preact/hooks';
 import { Svg, Pix, Sheet, Seg, Empty, Switch, DateField, Exp } from '../ui.jsx';
 import { IC, ACH_ICONS } from '../assets.js';
 import * as D from '../data.js';
 import { dkey, fmtShort, fmtLong, fmtWhen } from '../util.js';
-import { VALE_IDEAS, LETTER_IDEAS } from '../seed.js';
+import { VALE_IDEAS } from '../seed.js';
 
 // ---------------- conquistas ----------------
 export function Conquistas({ ctx }) {
@@ -186,78 +186,6 @@ export function Juntos({ ctx }) {
             <label class="field">o quê?<input class="input" value={t} onInput={(e) => setT(e.target.value)} placeholder="ex: andar de patins" /></label>
             <button class="btn" disabled={!t.trim()}>adicionar</button>
           </form>
-        </Sheet>
-      )}
-    </>
-  );
-}
-
-// ---------------- cartas "abra quando" ----------------
-export function Cartas({ ctx }) {
-  const { couple, myId, pId, pNick, toast } = ctx;
-  const [tab, setTab] = useState('pra');
-  const [open, setOpen] = useState(null);
-  const [w, setW] = useState(null);
-  const today = dkey();
-  const all = Object.entries(couple.letters || {}).map(([id, l]) => ({ id, ...l })).sort((a, b) => (b.at || 0) - (a.at || 0));
-  const list = all.filter((l) => (tab === 'pra' ? l.to === myId : l.from === myId));
-  const save = async () => {
-    if (!w.title.trim() || !w.text.trim()) return;
-    if (w.unlockAt === null) return toast('confere a data: dia, mês e ano, ou deixa vazio');
-    const id = w.id || D.newKey();
-    await D.patchCouple({ ['letters.' + id]: { title: w.title.trim(), text: w.text.trim(), unlockAt: w.unlockAt || '', from: myId, to: pId, at: w.at || Date.now() } }, w.id ? null : ['letters', id]);
-    setW(null); setTab('eu');
-  };
-  return (
-    <>
-      <Seg items={[['pra', 'pra mim'], ['eu', 'que eu escrevi']]} value={tab} onPick={(v) => { setTab(v); setOpen(null); }} />
-      {!list.length && <Empty icon={IC.envelope} text={tab === 'pra' ? pNick + ' ainda não escreveu nenhuma carta pra você. Quando escrever, ela aparece aqui.' : 'escreve uma carta pra ' + pNick + ' abrir na hora certa.'} />}
-      {list.map((l, i) => {
-        const locked = l.unlockAt && l.unlockAt > today && tab === 'pra';
-        const isOpen = open === l.id;
-        return (
-          <div key={l.id} class="in" style={{ display: 'flex', flexDirection: 'column', animationDelay: i * 60 + 'ms' }}>
-            <button onClick={() => setOpen(isOpen ? null : l.id)} aria-expanded={isOpen ? 'true' : 'false'}
-              style={{ display: 'flex', alignItems: 'center', gap: 14, textAlign: 'left', borderRadius: 10, padding: '12px 14px', minHeight: 68, color: 'var(--deep)', background: 'var(--card)',
-                border: locked ? '1px dashed rgba(var(--deep-rgb),.3)' : '1px solid #fff', boxShadow: isOpen ? '0 0 0 3px var(--accent)' : 'none' }}>
-              <span class="tile" style={{ width: 46, height: 46, borderRadius: 10, background: locked ? 'rgba(var(--deep-rgb),.1)' : 'var(--soft)' }}><Pix src={locked ? IC.lock : isOpen ? IC.envHeart : IC.envelope} w={28} /></span>
-              <span style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-                <span class="h" style={{ fontSize: 16, fontWeight: 700, lineHeight: 1.2 }}>{l.title}</span>
-                <span style={{ fontSize: 12, fontWeight: 600, color: locked ? 'var(--muted)' : 'var(--strong)' }}>
-                  {locked ? 'abre em ' + fmtLong(l.unlockAt) : tab === 'eu' ? (l.unlockAt && l.unlockAt > today ? 'lacrada até ' + fmtShort(l.unlockAt) : 'já pode ser lida') : isOpen ? 'aberta' : 'toque pra abrir'}
-                </span>
-              </span>
-            </button>
-            <Exp open={isOpen}>
-              {locked ? (
-                <p style={{ margin: '10px 8px 4px', fontSize: 13, fontWeight: 600, lineHeight: 1.45 }}>Essa carta ainda está lacrada. Ela abre sozinha em {fmtLong(l.unlockAt)}.</p>
-              ) : (
-                <div style={{ margin: '10px 6px 4px', padding: '20px 20px 18px', borderRadius: '6px 22px 22px 22px', background: '#FFFDF8', backgroundImage: 'repeating-linear-gradient(transparent 0 31px, var(--alt) 31px 32px)', boxShadow: '0 6px 16px rgba(0,0,0,.08)', transform: 'rotate(-.6deg)' }}>
-                  <p class="hand" style={{ margin: 0, fontSize: 24, lineHeight: '32px', whiteSpace: 'pre-wrap', userSelect: 'text' }}>{l.text}</p>
-                  <p class="hand" style={{ margin: '10px 0 0', fontSize: 24, lineHeight: '32px', textAlign: 'right', color: 'var(--strong)' }}>com todo o meu amor</p>
-                </div>
-              )}
-              {tab === 'eu' && (
-                <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end', margin: '8px 6px 0' }}>
-                  <button class="link" onClick={() => setW({ ...l })}>editar</button>
-                  <button class="link" style={{ color: '#B3123F' }} onClick={() => D.patchCouple({ ['letters.' + l.id]: D.delField() })}>apagar</button>
-                </div>
-              )}
-            </Exp>
-          </div>
-        );
-      })}
-      <button class="btn-dash" onClick={() => setW({ title: '', text: '', unlockAt: '' })}><Svg n="plus" w={16} /> escrever nova carta</button>
-      {w && (
-        <Sheet title={'carta pra ' + pNick} onClose={() => setW(null)}>
-          <label class="field">título<input class="input" value={w.title} onInput={(e) => setW({ ...w, title: e.target.value })} placeholder="abra quando…" /></label>
-          <div class="chips line">{LETTER_IDEAS.map((t) => <button key={t} class="chip" onClick={() => setW({ ...w, title: t })}>{t}</button>)}</div>
-          <label class="field">a carta<textarea class="input" rows={5} value={w.text} onInput={(e) => setW({ ...w, text: e.target.value })} placeholder="escreve com carinho…" /></label>
-          <label class="field">só abre a partir de (opcional)
-            <DateField value={w.unlockAt} onPick={(unlockAt) => setW((o) => ({ ...o, unlockAt }))} />
-            <span class="hint">deixa vazio pra {pNick} poder abrir quando precisar</span>
-          </label>
-          <button class="btn" onClick={save} disabled={!w.title.trim() || !w.text.trim()}>guardar carta</button>
         </Sheet>
       )}
     </>

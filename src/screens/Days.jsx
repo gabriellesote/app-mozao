@@ -7,6 +7,7 @@ import * as D from '../data.js';
 import { MONTHS, MON3, WEEK, pad, dkey, parseKey, addDays, fmtShort } from '../util.js';
 import { questionFor } from '../seed.js';
 import { Px, iconOf } from '../regicons.jsx';
+import { HUMOR_F, HUMOR_M, cartasPara, abreCarta } from '../humores.js';
 import { Remedios, medLabel } from '../remedios.jsx';
 
 // dia escolhido, compartilhado entre calendário e registro
@@ -29,8 +30,8 @@ const ALONE = ['não fizemos', 'tudo bem', 'sem secreção'];
 const bleeds = (logs, k, ids) => ids.some((id) => { const x = ((logs[k] || {})[id] || {}).fluxo; return x && x !== 'escape'; });
 
 const REG = {
-  humorF: ['calma', 'feliz', 'energética', 'alegre', 'mudanças de humor', 'irritada', 'triste', 'ansiosa', 'desanimada', 'sensível', 'pouca energia', 'apática', 'confusa', 'muito autocrítica'],
-  humorM: ['calmo', 'feliz', 'energético', 'alegre', 'mudanças de humor', 'irritado', 'triste', 'ansioso', 'desanimado', 'sensível', 'pouca energia', 'apático', 'confuso', 'muito autocrítico'],
+  humorF: HUMOR_F,
+  humorM: HUMOR_M,
   sint: ['tudo bem', 'dor de cabeça', 'fadiga', 'insônia', 'acne', 'dor nas costas', 'náusea', 'desejos', 'inchaço'],
   sintC: ['cólicas', 'seios sensíveis', 'dor abdominal'],
   libido: ['libido alta', 'libido neutra', 'libido baixa'],
@@ -202,7 +203,7 @@ export function Calendario({ ctx }) {
 }
 
 export function Registro({ ctx }) {
-  const { couple, me, myId, back, pNick } = ctx;
+  const { couple, me, myId, back, pNick, nav } = ctx;
   const list = cats(me);
   const [sel, setSelS] = useState(getSel() > dkey() ? dkey() : getSel());
   const setSel = (k) => { SEL = { k, on: dkey() }; setSelS(k); };
@@ -268,6 +269,13 @@ export function Registro({ ctx }) {
         ))}
       </div>
       {cat === 'humor' && section('humor', 'como você se sentiu', 'humor', ela ? REG.humorF : REG.humorM)}
+      {cat === 'humor' && sel === today && cartasPara(couple, myId, L.humor || [], today).slice(0, 3).map((l) => (
+        <button key={l.id} class="card in" onClick={() => { abreCarta(l.id); nav('cartas'); }} style={{ padding: 12, display: 'flex', alignItems: 'center', gap: 12, textAlign: 'left', color: 'var(--deep)', boxShadow: '0 0 0 3px var(--accent)' }}>
+          <span class="tile"><Pix src={IC.envHeart} w={28} /></span>
+          <span style={{ flex: 1, minWidth: 0 }}><span class="h" style={{ display: 'block', fontSize: 17, lineHeight: 1.15 }}>{pNick} deixou uma carta pra agora</span><span style={{ fontSize: 13 }}>{l.title}</span></span>
+          <Svg n="next" w={9} />
+        </button>
+      ))}
       {cat === 'corpo' && section('sintomas', 'o corpo hoje', 'sint', me.cycles ? REG.sint.concat(REG.sintC) : REG.sint)}
       {cat === 'ciclo' && [section('menstruação', 'fluxo de hoje', 'fluxo', REG.fluxo, true), section('secreção vaginal', 'opcional', 'sec', REG.sec)]}
       {cat === 'nos' && [section('sexo e intimidade', 'vale pros dois', 'sexo', REG.sexo, false, 'casal'), section('sua libido', 'escolha uma', 'libido', REG.libido, true)]}

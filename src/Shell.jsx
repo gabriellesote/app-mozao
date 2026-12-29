@@ -6,9 +6,11 @@ import { Px } from './regicons.jsx';
 import { useBack, leaveApp, onOpenScreen } from './native.js';
 import { firstName, nickOf } from './util.js';
 import { Home, Nos, Interagir } from './screens/Home.jsx';
-import { Conquistas, Juntos, Cartas, Vales } from './screens/Story.jsx';
+import { Conquistas, Juntos, Vales } from './screens/Story.jsx';
 import { Calendario, Registro, Lembretes, Pergunta } from './screens/Days.jsx';
-import { Roleta, Album, Lembrei } from './screens/Fun.jsx';
+import { Roleta, Lembrei } from './screens/Fun.jsx';
+import { Album } from './screens/Album.jsx';
+import { Cartas } from './screens/Cartas.jsx';
 import { Perfil, Aparencia, Avisos } from './screens/Config.jsx';
 
 const TABS = ['home', 'nos', 'interagir', 'calendario', 'perfil'];
@@ -61,7 +63,7 @@ export default function Main({ me, partner, couple, love, photos, toast, update,
   };
   const subs = {
     nos: 'o que é só de vocês', interagir: 'chega na hora no celular de ' + ctx.pNick,
-    conquistas: 'a nossa história, troféu por troféu', juntos: 'cada uma vira uma mini conquista', album: 'as fotos favoritas',
+    conquistas: 'a nossa história, troféu por troféu', juntos: 'cada uma vira uma mini conquista', album: 'as lembranças de vocês dois',
     lembrei: 'quantas vezes ' + ctx.pNick + ' pensou em ti', cartas: 'cartas pra hora certa',
     pergunta: 'cada um responde, depois vê a do outro', vales: 'dê e resgate vales um com o outro', roleta: 'não sabem aonde ir? gira!',
     lembretes: 'um cuidando do outro', aparencia: 'só muda no seu celular'

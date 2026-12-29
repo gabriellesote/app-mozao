@@ -15,7 +15,7 @@ import { Capacitor, registerPlugin } from '@capacitor/core';
 import { StatusBar, Style } from '@capacitor/status-bar';
 
 // pinta a faixa do relógio (em cima) e a dos botões do Android (embaixo): ver BarrasPlugin.java
-const Barras = registerPlugin('Barras');
+export const Barras = registerPlugin('Barras');
 const SAVED = 'ganka-cor';
 export const lastPalette = () => localStorage.getItem(SAVED) || 'rosa';
 

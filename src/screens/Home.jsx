@@ -121,7 +121,7 @@ export function Nos({ ctx }) {
       <button class="card" onClick={() => nav('album')} style={{ padding: 12, display: 'flex', flexDirection: 'column', gap: 10, textAlign: 'left', color: 'var(--deep)' }}>
         <span style={{ display: 'flex', alignItems: 'center', gap: 12, width: '100%' }}>
           <span class="tile"><Pix src={IC.camera} w={27} /></span>
-          <span style={{ flex: 1, minWidth: 0 }}><span class="h" style={{ display: 'block', fontSize: 17 }}>nosso álbum</span><span style={{ fontSize: 12.5 }}>{photos.length ? photos.length + (photos.length === 1 ? ' foto guardada' : ' fotos guardadas') : 'coloca a primeira foto'}</span></span>
+          <span style={{ flex: 1, minWidth: 0 }}><span class="h" style={{ display: 'block', fontSize: 17 }}>nosso álbum</span><span style={{ fontSize: 12.5 }}>{photos.length ? photos.length + (photos.length === 1 ? ' lembrança guardada' : ' lembranças guardadas') : 'guarda a primeira lembrança'}</span></span>
           <Svg n="next" w={9} />
         </span>
         {photos.length > 0 && <span style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0,1fr))', gap: 8, width: '100%' }}>

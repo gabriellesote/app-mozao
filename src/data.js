@@ -9,12 +9,13 @@ import {
 import {
   initializeFirestore, persistentLocalCache, persistentMultipleTabManager, memoryLocalCache, connectFirestoreEmulator,
   doc, collection, getDoc, getDocFromServer, enableNetwork, disableNetwork, setDoc, updateDoc, addDoc, deleteDoc, onSnapshot, runTransaction, writeBatch,
-  serverTimestamp, Timestamp, increment, deleteField, query, orderBy, limit
+  serverTimestamp, Timestamp, increment, deleteField, query, orderBy, limit, Bytes
 } from 'firebase/firestore';
 import cfg from './firebase-config.js';
 import { AVISOS_URL } from './version.js';
 import { SEED_ACH, SEED_BUCKET, SEED_EVENTS } from './seed.js';
 import { uid as newId, dkey } from './util.js';
+import { lembra, guarda, esquece, esqueceTudo } from './midia.js';
 
 const EMU = (import.meta.env && import.meta.env.VITE_EMU) || globalThis.__GANKA_EMU; // ex.: "127.0.0.1" pra testar com os emuladores
 export const configured = !!(EMU || (cfg && cfg.apiKey && cfg.projectId));
@@ -87,6 +88,7 @@ export const logIn = (email, password) => signInWithEmailAndPassword(auth, email
 export async function logOut() {
   // este celular para de receber os avisos desta conta
   try { await soon(updateDoc(doc(db, 'users', currentUid()), { push: deleteField() })); } catch (e) { /* sai mesmo assim */ }
+  await esqueceTudo(); // as fotos e vídeos do casal não ficam no celular
   return signOut(auth);
 }
 export const resetPassword = (email) => sendPasswordResetEmail(auth, email.trim());
@@ -222,10 +224,60 @@ export function watchLove(cb) {
 }
 export const poke = () => { const at = Date.now(); return soon(tell(updateDoc(cdoc(), { poke: { from: currentUid(), at } }), 'poke', at)); };
 
-// fotos ficam como imagem comprimida dentro de documentos (cabe no plano grátis)
+// Álbum. couples/<c>/photos/<id> tem a legenda e uma capa pequena (data); o arquivo de verdade vai em pedaços
+// em couples/<c>/partes/<id>_<n>, porque cada documento aceita no máximo 1 MB. Assim cabe no plano grátis.
+// As fotos de antes da 1.6 não têm pedaços (sem n): a imagem inteira está em data, e continuam assim.
+const PARTE = 900 * 1024;
+const ESPACO = 800 * 1024 * 1024; // o banco grátis tem 1 GB: o álbum para antes, pra nunca travar o resto do app
+const pdoc = (cid, id, i) => doc(db, 'couples', cid, 'partes', id + '_' + i);
+const ate = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(fail('a internet está lenta demais agora. Tenta de novo')), ms))]);
 export function watchPhotos(cb) {
-  const q = query(collection(db, 'couples', CID, 'photos'), orderBy('at', 'desc'), limit(60));
+  const q = query(collection(db, 'couples', CID, 'photos'), orderBy('at', 'desc'), limit(400));
   return onSnapshot(q, (s) => cb(s.docs.map((d) => ({ id: d.id, ...d.data() }))), () => cb([]));
 }
-export const addPhoto = (p) => soon(tell(addDoc(collection(db, 'couples', CID, 'photos'), { ...p, by: currentUid(), at: Date.now() }), 'foto', (d) => d.id));
-export const delPhoto = (id) => soon(deleteDoc(doc(db, 'couples', CID, 'photos', id)));
+export async function addMidia(blob, info, onPct) {
+  if (navigator.onLine === false) throw fail('sem internet agora. Tenta de novo quando conectar');
+  const cid = CID, me = currentUid(), ref = doc(collection(db, 'couples', cid, 'photos')), n = Math.ceil(blob.size / PARTE);
+  const c = await ate(getDoc(doc(db, 'couples', cid)), 20000);
+  if (((c.data() || {}).midia || 0) + blob.size > ESPACO) throw fail('o álbum encheu. Apaga algum vídeo antigo pra caber mais');
+  let i = 0;
+  try {
+    for (; i < n; i++) {
+      const b = new Uint8Array(await blob.slice(i * PARTE, (i + 1) * PARTE).arrayBuffer());
+      await ate(setDoc(pdoc(cid, ref.id, i), { b: Bytes.fromUint8Array(b), by: me }), 90000);
+      onPct(Math.round(((i + 1) / n) * 95));
+    }
+  } catch (e) {
+    // não fica pedaço solto ocupando espaço
+    for (let k = 0; k <= i && k < n; k++) deleteDoc(pdoc(cid, ref.id, k)).catch(() => {});
+    throw e;
+  }
+  await guarda(ref.id, blob);
+  // só aparece no álbum depois que tudo chegou
+  const w = writeBatch(db);
+  w.set(ref, { ...info, n, bytes: blob.size, by: me, at: Date.now() });
+  w.update(doc(db, 'couples', cid), { midia: increment(blob.size) });
+  return soon(tell(w.commit(), 'foto', ref.id));
+}
+export async function fetchMidia(p, onPct) {
+  const cid = CID, ja = await lembra(p.id);
+  if (ja) return ja;
+  const partes = [];
+  for (let i = 0; i < p.n; i++) {
+    const s = await ate(getDoc(pdoc(cid, p.id, i)), 60000);
+    if (!s.exists()) throw fail('esse arquivo não chegou inteiro');
+    partes.push(s.data().b.toUint8Array());
+    onPct(Math.round(((i + 1) / p.n) * 100));
+  }
+  const blob = new Blob(partes, { type: p.mime });
+  await guarda(p.id, blob);
+  return blob;
+}
+export function delMidia(p) {
+  const w = writeBatch(db);
+  w.delete(doc(db, 'couples', CID, 'photos', p.id));
+  for (let i = 0; i < (p.n || 0); i++) w.delete(pdoc(CID, p.id, i));
+  if (p.bytes) w.update(cdoc(), { midia: increment(-p.bytes) });
+  esquece(p.id);
+  return soon(w.commit());
+}

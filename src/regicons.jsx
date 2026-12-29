@@ -67,6 +67,10 @@ const G = {
   explosaoA: ['.....p.....', '.p...p...p.', '..p..y..p..', '....yyy....', '...yywyy...', 'pp.ywwwy.pp', '...yywyy...', '....yyy....', '..p..y..p..', '.p...p...p.', '.....p.....'],
   explosaoE: ['.....B.....', '.B...B...B.', '..B..y..B..', '....yyy....', '...yywyy...', 'BB.ywwwy.BB', '...yywyy...', '....yyy....', '..B..y..B..', '.B...B...B.', '.....B.....'],
   // de uma cor só, pro menu
+  tocar: ['cc.......', 'cccc.....', 'cccccc...', 'cccccccc.', 'ccccccccc', 'cccccccc.', 'cccccc...', 'cccc.....', 'cc.......'],
+  pausar: ['ccc.ccc', 'ccc.ccc', 'ccc.ccc', 'ccc.ccc', 'ccc.ccc', 'ccc.ccc', 'ccc.ccc'],
+  som: ['...cc...c.', '..ccc....c', 'ccccc..c.c', 'ccccc...cc', 'ccccc...cc', 'ccccc..c.c', '..ccc....c', '...cc...c.'],
+  mudo: ['...cc.....', '..ccc.....', 'ccccc.c..c', 'ccccc..cc.', 'ccccc..cc.', 'ccccc.c..c', '..ccc.....', '...cc.....'],
   duo: ['.cc.cc......', 'ccccccc.....', 'ccccccc.....', '.ccccc......', '..ccc.cc.cc.', '...c.ccccccc', '.....ccccccc', '......ccccc.', '.......ccc..', '........c...'],
   olho: ['...ccccc...', '..c.....c..', '.c..ccc..c.', 'c...ccc...c', '.c..ccc..c.', '..c.....c..', '...ccccc...'],
   olhofechado: ['c.........c', '.c.......c.', '..cc...cc..', '.c..ccc..c.', '...c.c.c...', '..c..c..c..'],

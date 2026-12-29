@@ -2,6 +2,7 @@
 // Quando um teclado abre, a tela anda só o necessário pro campo ficar logo acima dele,
 // e volta pro lugar quando ele fecha.
 import { isNative } from './native.js';
+import { Barras } from './theme.js';
 
 export const isText = (el) => !!el && (el.tagName === 'TEXTAREA' || (el.tagName === 'INPUT' && !/^(file|date|time|checkbox|radio|range|button|submit)$/.test(el.type)));
 
@@ -48,20 +49,32 @@ function close() {
   if (y >= 0 && y < b.getBoundingClientRect().bottom - 40) b.scrollTo({ top: home, behavior: 'smooth' });
 }
 
-export function keepInputVisible(force = false) {
+export function keepInputVisible(force = false, ask = () => Barras.teclado()) {
   // o teclado do Ganka conta a altura certinha
   window.addEventListener('ganka-teclado', (e) => (e.detail ? open(e.detail) : isText(document.activeElement) ? 0 : close()));
   document.addEventListener('focusout', () => afterTouch(() => { if (box && !isText(document.activeElement)) close(); }, 150));
   if (!isNative && !force) return;
-  // o do celular pode cobrir a tela sem avisar: se ela não encolheu, conta com quase metade
+  // O do celular pode cobrir a tela sem avisar, e sumir sem tirar o foco do campo (botão de esconder).
+  // Enquanto ele está em uso, pergunta pro Android onde ele está (BarrasPlugin.java)
+  let knows = false, watching = 0;
+  const watch = async (id, since, seen, last) => {
+    if (id !== watching || !isText(document.activeElement) || document.querySelector('.teclado')) return;
+    let k = null;
+    try { k = await ask(); knows = true; } catch (e) { return; }
+    if (id !== watching || !isText(document.activeElement) || document.querySelector('.teclado')) return;
+    if (k.aberto) { const h = Math.max(1, k.sobra); if (h !== last) open(h); seen = true; last = h; }
+    else if (seen || Date.now() - since > 900) { if (box) close(); last = -1; }
+    setTimeout(() => watch(id, since, seen, last), 150);
+  };
+  // sem essa resposta (navegador), se a tela não encolheu, conta com quase metade
   full = window.innerHeight;
   const phone = () => {
-    if (!isText(document.activeElement) || document.querySelector('.teclado')) return;
+    if (knows || !isText(document.activeElement) || document.querySelector('.teclado')) return;
     full = Math.max(full, window.innerHeight);
     const seen = window.visualViewport ? window.visualViewport.height : window.innerHeight;
     open(window.innerHeight < full * 0.85 ? 1 : seen < full * 0.85 ? Math.round(window.innerHeight - seen) : Math.round(full * 0.45));
   };
-  document.addEventListener('focusin', () => { setTimeout(phone, 60); setTimeout(phone, 380); });
+  document.addEventListener('focusin', () => { const id = ++watching; setTimeout(() => watch(id, Date.now(), false, -1), 40); setTimeout(phone, 60); setTimeout(phone, 380); });
   if (window.visualViewport) window.visualViewport.addEventListener('resize', phone);
 }
 

@@ -15,9 +15,13 @@ import android.graphics.PixelFormat;
 import android.graphics.Rect;
 import android.graphics.drawable.Drawable;
 import android.os.Build;
+import android.view.View;
 import android.view.Window;
+import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
+import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
@@ -43,6 +47,25 @@ public class BarrasPlugin extends Plugin {
             prefs(getActivity()).edit().putInt("cima", cima).putInt("baixo", baixo).apply();
             aplicar(getActivity(), cima, baixo);
             call.resolve();
+        });
+    }
+
+    // O teclado do celular está aberto? Alguns aparelhos cobrem a tela com ele sem avisar o app.
+    // sobra = quanto da tela do app ficou embaixo dele, na medida do CSS (src/keyboard.js)
+    @PluginMethod
+    public void teclado(PluginCall call) {
+        getActivity().runOnUiThread(() -> {
+            View raiz = getActivity().getWindow().getDecorView(), web = getBridge().getWebView();
+            WindowInsetsCompat i = ViewCompat.getRootWindowInsets(raiz);
+            boolean aberto = i != null && i.isVisible(WindowInsetsCompat.Type.ime());
+            int sobra = 0;
+            if (aberto) {
+                int[] p = new int[2];
+                web.getLocationInWindow(p);
+                int topo = raiz.getHeight() - i.getInsets(WindowInsetsCompat.Type.ime()).bottom;
+                sobra = Math.max(0, Math.round((p[1] + web.getHeight() - topo) / getContext().getResources().getDisplayMetrics().density));
+            }
+            call.resolve(new JSObject().put("aberto", aberto).put("sobra", sobra));
         });
     }
 

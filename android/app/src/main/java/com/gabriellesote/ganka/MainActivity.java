@@ -23,6 +23,7 @@ public class MainActivity extends BridgeActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         registerPlugin(BarrasPlugin.class);
+        registerPlugin(MidiaPlugin.class);
         super.onCreate(savedInstanceState);
         BarrasPlugin.aplicarSalva(this);
     }

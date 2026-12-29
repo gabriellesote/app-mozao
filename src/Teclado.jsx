@@ -88,6 +88,14 @@ export default function Teclado() {
     // a janelinha fechou com o campo dentro: o teclado sai junto
     const t = setInterval(() => { if (!el.isConnected) setEl(null); }, 250);
     const up = () => redraw((x) => x + 1);
+    // a janelinha sobe deslizando e isso não avisa ninguém: o cursor confere o lugar do campo a cada quadro
+    let raf, last = '';
+    const follow = () => {
+      const r = el.getBoundingClientRect(), now = [r.left, r.top, r.width, r.height, el.scrollTop, el.scrollLeft].join();
+      if (now !== last) { last = now; place(); }
+      raf = requestAnimationFrame(follow);
+    };
+    follow();
     // teclado de mesa ou bluetooth: o campo não escreve sozinho, então passa por aqui
     const keys = (e) => {
       if (e.target !== el || !e.isTrusted || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -99,7 +107,7 @@ export default function Teclado() {
     window.addEventListener('resize', place);
     document.addEventListener('keydown', keys);
     return () => {
-      clearInterval(t); clearInterval(hold.current); fingers.current.clear();
+      cancelAnimationFrame(raf); clearInterval(t); clearInterval(hold.current); fingers.current.clear();
       document.removeEventListener('selectionchange', up); document.removeEventListener('scroll', place, true); window.removeEventListener('resize', place); document.removeEventListener('keydown', keys);
     };
   }, [el]);
