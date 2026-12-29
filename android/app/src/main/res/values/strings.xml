@@ -4,4 +4,6 @@
     <string name="title_activity_main">Ganka</string>
     <string name="package_name">com.gabriellesote.ganka</string>
     <string name="custom_url_scheme">com.gabriellesote.ganka</string>
+    <string name="widget_humor_nome">humor do seu amor</string>
+    <string name="widget_humor_descricao">o bichinho do seu amor com a cara do humor de hoje</string>
 </resources>

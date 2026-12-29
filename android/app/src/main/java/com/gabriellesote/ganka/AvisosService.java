@@ -23,12 +23,18 @@ public class AvisosService extends MessagingService {
     @Override
     public void onMessageReceived(@NonNull RemoteMessage msg) {
         Map<String, String> d = msg.getData();
+        // o par mudou o humor: não vira notificação, só acerta o widget
+        if ("humor".equals(d.get("tipo"))) {
+            HumorWidget.buscarEDesenhar(this);
+            return;
+        }
         // com o app aberto na tela, quem mostra é ele
         if (MainActivity.naTela || !d.containsKey("titulo")) {
             super.onMessageReceived(msg);
             return;
         }
         mostrar(msg.getMessageId(), d);
+        HumorWidget.buscarEDesenhar(this); // aproveita a visita: pode ser o registro do dia ou uma carta
     }
 
     private void mostrar(String id, Map<String, String> d) {

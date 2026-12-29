@@ -103,13 +103,15 @@ export async function notifyNow(title, body, key) {
 let pushOk = false; // este celular já está registrado: o servidor avisa, o app não repete
 export const pushActive = () => pushOk;
 let openCb = null, openLater = null;
+// abre(tela, item): item é o id de uma coisa daquela tela (a carta do widget)
+const abre = (tela, item) => { if (!tela) return; if (openCb) openCb(tela, item); else openLater = [tela, item]; };
 export function onOpenScreen(cb) {
   openCb = cb;
-  if (openLater) { cb(openLater); openLater = null; }
+  if (openLater) { cb(...openLater); openLater = null; }
   return () => { openCb = null; };
 }
 // tocou num aviso que o próprio celular agendou: abre a tela dele
-if (isNative) LocalNotifications.addListener('localNotificationActionPerformed', (a) => { const s = ((a.notification || {}).extra || {}).tela; if (s) { if (openCb) openCb(s); else openLater = s; } });
+if (isNative) LocalNotifications.addListener('localNotificationActionPerformed', (a) => abre(((a.notification || {}).extra || {}).tela));
 export function startPush(onToken, onArrive) {
   if (!isNative || !PUSH || !AVISOS_URL) return () => {};
   const hs = [
@@ -117,7 +119,7 @@ export function startPush(onToken, onArrive) {
     // chegou com o app aberto: o Android não mostra nada, então o app mostra
     PushNotifications.addListener('pushNotificationReceived', (n) => onArrive && onArrive(n)),
     PushNotifications.addListener('registrationError', (e) => console.warn('push', e)),
-    PushNotifications.addListener('pushNotificationActionPerformed', (a) => { const s = ((a.notification || {}).data || {}).tela; if (s) { if (openCb) openCb(s); else openLater = s; } })
+    PushNotifications.addListener('pushNotificationActionPerformed', (a) => { const d = (a.notification || {}).data || {}; abre(d.tela, d.item); })
   ];
   (async () => {
     try {

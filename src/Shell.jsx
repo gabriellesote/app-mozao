@@ -5,6 +5,7 @@ import { Svg, Avatar, Mascote } from './ui.jsx';
 import { Px } from './regicons.jsx';
 import { useBack, leaveApp, onOpenScreen } from './native.js';
 import { firstName, nickOf } from './util.js';
+import { irPara } from './alvo.js';
 import { Home, Nos, Interagir } from './screens/Home.jsx';
 import { Conquistas, Juntos, Vales } from './screens/Story.jsx';
 import { Calendario, Registro, Lembretes, Pergunta } from './screens/Days.jsx';
@@ -43,7 +44,8 @@ export default function Main({ me, partner, couple, love, photos, guardadas, tre
   // treino e cápsula chegam como lembrete: se o mais novo pra mim é um deles, vai direto pra lá
   const rems = useRef(); rems.current = couple.rems;
   const certa = (s) => { const r = s === 'lembretes' && Object.values(rems.current || {}).filter((x) => x.to === me.id && x.from !== me.id).sort((x, y) => (y.at || 0) - (x.at || 0))[0]; return r && ['treino', 'capsula'].includes(r.auto) ? r.auto : s; };
-  useEffect(() => onOpenScreen((s) => SCREENS[s] && nav(certa(s))), []);
+  const [vez, setVez] = useState(0); // a carta do widget pode chegar com a tela de cartas já aberta: começa a tela de novo
+  useEffect(() => onOpenScreen((s, item) => { if (!SCREENS[s]) return; if (item) { irPara(nav, s, item); setVez((n) => n + 1); } else nav(certa(s)); }), []);
   const back = () => { goingBack.current = true; setStack((st) => (st.length > 1 ? st.slice(0, -1) : st)); };
 
   // botão voltar do Android
@@ -101,7 +103,7 @@ export default function Main({ me, partner, couple, love, photos, guardadas, tre
             </header>
           )}
           <main style={{ padding: (isTab ? '2px' : '12px') + ' 18px 8px', display: 'flex', flexDirection: 'column', gap: 10 }}>
-            <Screen ctx={ctx} />
+            <Screen key={screen + vez} ctx={ctx} />
           </main>
         </div>
       </div>

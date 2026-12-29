@@ -207,6 +207,18 @@ function tell(write, tipo, id) {
 }
 // patch com caminhos tipo "places.abc": {...}. aviso: [tipo, id] quando o outro precisa saber
 export const patchCouple = (patch, aviso) => { const w = updateDoc(cdoc(), patch); return soon(aviso ? tell(w, ...aviso) : w); };
+// o meu humor de hoje mudou: acerta o widget no celular do outro, sem notificação. Vários toques seguidos viram um pedido só
+let humorT;
+export function patchHumor(patch, aviso) {
+  const w = updateDoc(cdoc(), patch);
+  clearTimeout(humorT);
+  humorT = setTimeout(() => tell(w, 'humor', Date.now()), 1200);
+  return soon(aviso ? tell(w, ...aviso) : w);
+}
+// com que login e em que endereço o widget pergunta o humor quando o app está fechado (DadosWidget.java)
+export const loginDoWidget = (par, canto) => ({ eu: currentUid(), par, canto, token: auth.currentUser.refreshToken,
+  urlLogin: (EMU ? 'http://' + EMU + ':9099/' : 'https://') + 'securetoken.googleapis.com/v1/token?key=' + app.options.apiKey,
+  urlBanco: (EMU ? 'http://' + EMU + ':8080' : 'https://firestore.googleapis.com') + '/v1/projects/' + app.options.projectId + '/databases/(default)/documents' });
 export const delField = deleteField;
 export const inc = increment;
 export const newKey = newId;

@@ -20,7 +20,7 @@ export const humoresDe = (pronoun) => (pronoun === 'ele' ? ORDEM.map(masc) : ORD
 const raiz = (s) => s.toLowerCase().replace(/[ao]$/, ''); // "ansiosa" e "ansioso" são o mesmo humor
 export const mesmoHumor = (a, b) => raiz(a) === raiz(b);
 // carta antiga não tem humor marcado: vale o que o título diz ("abra quando estiver triste")
-const PISTA = { 'com saudade': 'saudades?', 'com medo': 'medo|coragem' };
+export const PISTA = { 'com saudade': 'saudades?', 'com medo': 'medo|coragem' };
 const doTitulo = (t) => HUMOR_F.filter((h) => new RegExp('(^|[^\\p{L}])(' + (PISTA[h] || raiz(h) + '[ao]?s?') + ')($|[^\\p{L}])', 'iu').test(t || ''));
 export const humoresDaCarta = (l) => l.humor || doTitulo(l.title);
 export function cartasPara(couple, myId, humores, hoje) {

@@ -60,6 +60,12 @@ A chave que assina o APK não fica no repositório. O GitHub Actions lê dois *S
 
 Com eles, todo APK sai com a mesma chave e instala por cima do anterior. Sem eles, cada build usa uma chave temporária: o app continua se atualizando sozinho pelo ar, mas um APK novo só instala depois de desinstalar o antigo (os dados ficam no servidor, nada se perde).
 
+## Widget do humor
+
+Mostra o bichinho do par com a cara do humor de hoje. Com o app aberto, quem conta a novidade é `src/widget.js`; com ele fechado, o celular lê o Firestore sozinho quando chega um aviso silencioso (`humor`, em `servidor/Avisos.gs`) e também a cada 15 minutos. O widget só lê, nunca grava.
+
+Os desenhos vêm do app: mudou bichinho, cor, tema ou humor, rode `node scripts/gera-widget.mjs`. A expressão de cada humor fica em `MascoteHumor.java`.
+
 ## Avisos com o app fechado
 
 Quem avisa é o Firebase Cloud Messaging (grátis). Como o plano sem cartão do Firebase não roda código, quem manda o aviso é um script do Google Apps Script, em `servidor/`. O app chama o script depois de gravar algo novo; o script lê o item com o login de quem mandou e avisa o outro celular. Nenhuma chave fica no repositório.

@@ -15,6 +15,7 @@ import { bichoDe } from './bichos.jsx';
 import { APP_VERSION, NATIVE_VERSION } from './version.js';
 import { firstName, dkey, nickOf } from './util.js';
 import { lidaEm } from './humores.js';
+import { contaProWidget, limpaWidget } from './widget.js';
 import { SLOTS } from './screens/Config.jsx';
 
 // estes o app já mostra na tela quando está aberto (mais abaixo); os outros ele mostra quando o aviso chega
@@ -55,7 +56,7 @@ export default function App() {
   }, []);
 
   const logged = useRef(false);
-  useEffect(() => D.onAuth((u) => { setAuthUser(u); if (u) logged.current = true; else { if (logged.current) clearScheduled(); logged.current = false; setMe(null); setCouple(undefined); setPartner(null); } }), []);
+  useEffect(() => D.onAuth((u) => { setAuthUser(u); if (u) logged.current = true; else { limpaWidget(); if (logged.current) clearScheduled(); logged.current = false; setMe(null); setCouple(undefined); setPartner(null); } }), []);
   useEffect(() => {
     if (!authUser) return;
     setMe(undefined);
@@ -158,6 +159,9 @@ export default function App() {
     seen.current = next;
     localStorage.setItem(key, JSON.stringify(next));
   }, [love, couple, visiveis, treinos, pId, me && me.id]);
+
+  // widget da tela inicial: com o app aberto, é ele quem conta a novidade
+  useEffect(() => { contaProWidget(me, partner, couple); }, [me, partner, couple, hojeK]);
 
   // agenda notificações locais: lembretes pra mim e as do dia. Todas com o bichinho do par
   const par = partner ? bichoDe(partner) : null, cara = par ? par.b + par.c : '';

@@ -17,6 +17,7 @@ function doPost(e) {
 function doGet() { return ContentService.createTextOutput('os avisos do Ganka estão ligados'); }
 
 function avisar(p) {
+  if (p.tipo === 'humor') return avisarWidget(p);
   var regra = TIPOS.hasOwnProperty(p.tipo) && TIPOS[p.tipo], uid = quem(p.t);
   if (!regra || !/^\w{1,40}$/.test(uid) || !/^[\w-]{1,40}$/.test(String(p.id))) return 'pedido estranho';
   var cache = CacheService.getScriptCache(), item = 'i' + uid + p.tipo + p.id, minuto = 'm' + uid + Math.floor(Date.now() / 60000);
@@ -46,6 +47,25 @@ function avisar(p) {
   }
   var s = enviar(m, false);
   if (s.codigo !== 200) { cache.remove(item); console.error('aviso não saiu: ' + s.codigo + ' ' + s.texto.slice(0, 300)); return 'não saiu'; }
+  return 'ok';
+}
+
+// O humor mudou: acorda o widget do outro, sem notificação e sem dizer qual é. O celular dele lê do banco com o login dele.
+function avisarWidget(p) {
+  var uid = quem(p.t);
+  if (!/^\w{1,40}$/.test(uid)) return 'pedido estranho';
+  var cache = CacheService.getScriptCache(), minuto = 'w' + uid + Math.floor(Date.now() / 60000), n = Number(cache.get(minuto) || 0);
+  if (n >= 10) return 'calma';
+  cache.put(minuto, String(n + 1), 120);
+  var eu = ler('users/' + uid, ['coupleId'], p.t);
+  if (!eu || !eu.coupleId) return 'sem cantinho';
+  var c = ler('couples/' + eu.coupleId, ['members'], p.t), m = (c && c.members) || [];
+  var outro = m.filter(function (x) { return x !== uid; })[0];
+  if (m.indexOf(uid) < 0 || !outro) return 'nada pra avisar';
+  var par = ler('users/' + outro, ['push', 'avisoV'], p.t);
+  if (!par || !par.push || !(par.avisoV >= 7)) return 'o outro celular ainda não tem o widget';
+  var s = enviar({ token: par.push, data: { tipo: 'humor' }, android: { priority: 'NORMAL', collapse_key: 'humor', ttl: '43200s' } }, false);
+  if (s.codigo !== 200) { console.error('widget não avisado: ' + s.codigo + ' ' + s.texto.slice(0, 300)); return 'não saiu'; }
   return 'ok';
 }
 

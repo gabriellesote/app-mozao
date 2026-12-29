@@ -284,7 +284,7 @@ export function Registro({ ctx }) {
       // marcou sem querer e tirou: o recado sai junto
       if (!desce && rems[id] && !rems[id].done) D.patchCouple({ ['rems.' + id]: D.delField() });
     }
-    return D.patchCouple({ ['logs.' + sel + '.' + who + '.' + field]: val }, novo ? ['dia', sel] : null);
+    return (field === 'humor' && sel === dkey() ? D.patchHumor : D.patchCouple)({ ['logs.' + sel + '.' + who + '.' + field]: val }, novo ? ['dia', sel] : null);
   };
   const sunday = addDays(sel, -sd.getDay()), today = dkey();
   const goWeek = (n) => { const k = addDays(sel, n); setSel(k > today ? today : k); };
