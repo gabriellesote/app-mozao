@@ -1,14 +1,17 @@
 // src/screens/Home.jsx
 // início, "nós" (tudo que é do casal) e carinho (o coração do menu)
-import { useState } from 'preact/hooks';
+import { useState, useMemo } from 'preact/hooks';
 import { Svg, Pix, Fala } from '../ui.jsx';
 import { IC } from '../assets.js';
 import * as D from '../data.js';
-import { countStats, dkey, fmtTime, parseKey, addDays } from '../util.js';
+import { countStats, dkey, fmtTime, parseKey, addDays, MONTHS } from '../util.js';
 import { questionFor } from '../seed.js';
 import { heartbeat } from '../native.js';
 import { openLog } from './Days.jsx';
 import { ciclo, divide, sensivel, mimoDo } from '../ciclo.js';
+import { historico } from '../historico.js';
+import { nesteDia } from '../retro.js';
+import { irPara } from '../alvo.js';
 
 // com 3 dígitos ou mais as plaquinhas encolhem pra caber no cartão
 const Digits = ({ n }) => {
@@ -65,6 +68,9 @@ export function Home({ ctx }) {
   const myLog = ((couple.logs || {})[today] || {})[myId];
   const cuida = divide(ctx.partner) && sensivel(ciclo(couple.logs, pId, today), today);
   const idea = IDEAS[Math.floor(parseKey(today).getTime() / 86400000) % IDEAS.length];
+  const hist = useMemo(() => historico(ctx), [couple, ctx.photos, pNick]), volta = nesteDia(hist, today);
+  // nos primeiros dias do mês, o resumo do que passou
+  const passou = addDays(today.slice(0, 8) + '01', -1).slice(0, 7), pronto = +today.slice(8) <= 5 && Object.keys(hist).some((k) => k.startsWith(passou));
   const apps = [
     ['cartas', IC.envelope, 'cartas'], ['vales', IC.ticket, 'vales', pend.vales], ['roleta', IC.flower, 'roleta'], ['juntos', IC.sparkle, 'fazer juntos'],
     ['album', IC.camera, 'álbum'], ['conquistas', IC.trophy, 'conquistas'], ['lembretes', IC.bell, 'lembretes', pend.rems.length], ['pergunta', IC.envHeart, 'pergunta', ans[myId] ? 0 : 1]
@@ -95,14 +101,22 @@ export function Home({ ctx }) {
         ))}
       </div>
 
+      {volta && (
+        <button class="card volta" onClick={() => irPara(nav, volta.tela, volta.id)}>
+          {volta.img ? <img src={volta.img} alt="" /> : <span class="tile"><Pix src={IC[volta.ic]} w={28} /></span>}
+          <span style={{ flex: 1, minWidth: 0 }}><span class="label">{volta.quando}</span><span class="h" style={{ display: 'block', fontSize: 18, lineHeight: 1.15 }}>{volta.sub || volta.t}</span>{volta.sub && <span style={{ fontSize: 13 }}>{volta.t}</span>}</span>
+          <Svg n="next" w={9} />
+        </button>
+      )}
       <div class="sec"><span class="h" style={{ fontSize: 19 }}>pra hoje</span></div>
       <div class="card-flat" style={{ padding: '2px 14px' }}>
         <Row icon={IC.envHeart} t={questionFor(today)} sub={'pergunta do dia · ' + (ans[myId] && ans[pId] ? 'vocês dois já responderam' : ans[myId] ? 'esperando ' + pNick : 'responda pra ver a de ' + pNick)} onClick={() => nav('pergunta')} />
+        {pronto && <Row icon={IC.star} t={'o resumo de ' + MONTHS[+passou.slice(5) - 1] + ' ficou pronto'} sub="fotos, humores e o que vocês fizeram" onClick={() => irPara(nav, 'retro', passou)} />}
         {cuida && <Row icon={IC.heart} t={'um dia pra mimar ' + pNick} sub={mimoDo(today, ctx.partner)[4]} onClick={() => nav('calendario')} />}
         {date && <Row icon={date.cake ? IC.party : IC.star} t={date.t} sub={date.when} onClick={() => nav('calendario')} />}
         {pend.rems[0] && <Row icon={IC.bell} t={pend.rems[0].text} sub={'lembrete · ' + pend.rems[0].time + (pend.rems.length > 1 ? ' · mais ' + (pend.rems.length - 1) : '')} onClick={() => nav('lembretes')} />}
         {!myLog && <Row icon={IC.notepad} t="como foi seu dia?" sub="registra humor e corpo em segundos" onClick={() => { openLog(today, 'humor'); nav('registro'); }} />}
-        {[cuida, date, pend.rems[0], !myLog].filter(Boolean).length < 2 && <Row icon={idea[1]} t={idea[2]} sub={idea[3]} onClick={() => nav(idea[0])} />}
+        {[pronto, cuida, date, pend.rems[0], !myLog].filter(Boolean).length < 2 && <Row icon={idea[1]} t={idea[2]} sub={idea[3]} onClick={() => nav(idea[0])} />}
       </div>
     </>
   );
@@ -115,6 +129,7 @@ export function Nos({ ctx }) {
   const ach = vals(couple.ach), won = ach.filter((x) => !x.locked).sort((x, y) => (y.date || '').localeCompare(x.date || ''));
   const bucket = vals(couple.bucket), done = bucket.filter((x) => x.done).length;
   const next = bucket.filter((x) => !x.done).sort((x, y) => (x.order || 0) - (y.order || 0))[0];
+  const fechadas = vals(couple.capsulas).filter((c) => c.abre > dkey()).length;
   const letters = vals(couple.letters).filter((l) => l.to === myId).length, pend = pending(ctx), places = vals(couple.places).length;
   const Sec = ({ t }) => <div class="sec"><span class="h" style={{ fontSize: 19 }}>{t}</span></div>;
   const progress = (n, total) => <span class="bar" style={{ marginTop: 5 }}><span style={{ width: (total ? (n / total) * 100 : 0) + '%' }} /></span>;
@@ -138,6 +153,8 @@ export function Nos({ ctx }) {
           <span style={{ fontSize: 14 }}>{won.length}/{ach.length}</span>
         </button>
         <Row icon={IC.thought} t="lembrei de você" sub={'quantas vezes ' + pNick + ' pensou em ti'} onClick={() => nav('lembrei')} />
+        <Row icon={IC.star} t="resumo do mês" sub="o que vocês viveram juntos" onClick={() => nav('retro')} />
+        <Row icon={IC.capsula} t="cápsula do tempo" sub={fechadas ? fechadas + (fechadas === 1 ? ' esperando o dia de abrir' : ' esperando o dia de abrir') : 'guardem algo pra abrir no futuro'} onClick={() => nav('capsula')} />
       </div>
 
       <Sec t="planos" />

@@ -11,13 +11,14 @@ import { Calendario, Registro, Lembretes, Pergunta } from './screens/Days.jsx';
 import { Roleta, Lembrei } from './screens/Fun.jsx';
 import { Album } from './screens/Album.jsx';
 import { Cartas } from './screens/Cartas.jsx';
+import { Retro, Capsula } from './screens/Memorias.jsx';
 import { Perfil, Aparencia, Avisos } from './screens/Config.jsx';
 
 const TABS = ['home', 'nos', 'interagir', 'calendario', 'perfil'];
 const SCREENS = { home: Home, nos: Nos, interagir: Interagir, conquistas: Conquistas, juntos: Juntos, cartas: Cartas, vales: Vales, calendario: Calendario,
-  registro: Registro, lembretes: Lembretes, pergunta: Pergunta, roleta: Roleta, album: Album, lembrei: Lembrei, perfil: Perfil, aparencia: Aparencia, avisos: Avisos };
+  registro: Registro, lembretes: Lembretes, pergunta: Pergunta, roleta: Roleta, album: Album, lembrei: Lembrei, perfil: Perfil, aparencia: Aparencia, avisos: Avisos, retro: Retro, capsula: Capsula };
 
-export default function Main({ me, partner, couple, love, photos, toast, update, checkNow, reschedule }) {
+export default function Main({ me, partner, couple, love, photos, guardadas, toast, update, checkNow, reschedule }) {
   const [stack, setStack] = useState(['home']);
   const scrollRef = useRef();
   const pos = useRef({}); // onde cada tela estava rolada, pra voltar no mesmo lugar
@@ -47,7 +48,7 @@ export default function Main({ me, partner, couple, love, photos, toast, update,
   const pName = firstName(partner && partner.name) || 'seu amor';
   const myName = firstName(me.name);
   const ctx = {
-    me, partner, couple, love, photos, toast, nav, back, update, checkNow, reschedule,
+    me, partner, couple, love, photos, guardadas, toast, nav, back, update, checkNow, reschedule,
     myId: me.id, pId: partner ? partner.id : null,
     pName, myName,
     pNick: nickOf(me) || pName, // como EU chamo o outro
@@ -59,14 +60,14 @@ export default function Main({ me, partner, couple, love, photos, toast, update,
   const titles = {
     home: 'oi, ' + ctx.meNick + '!', nos: 'nós dois', interagir: 'pra ' + ctx.pNick, calendario: 'nosso calendário', perfil: 'perfil',
     conquistas: 'conquistas', juntos: 'fazer juntos', album: 'nosso álbum', lembrei: 'lembrei de você', cartas: 'abra quando…',
-    pergunta: 'pergunta do dia', vales: 'vale-presentes', roleta: 'roleta do date', lembretes: 'lembretes', registro: 'registrar o dia', avisos: 'notificações', aparencia: 'aparência'
+    pergunta: 'pergunta do dia', vales: 'vale-presentes', roleta: 'roleta do date', lembretes: 'lembretes', registro: 'registrar o dia', avisos: 'notificações', aparencia: 'aparência', retro: 'resumo do mês', capsula: 'cápsula do tempo'
   };
   const subs = {
     nos: 'o que é só de vocês', interagir: 'chega na hora no celular de ' + ctx.pNick,
     conquistas: 'a nossa história, troféu por troféu', juntos: 'cada uma vira uma mini conquista', album: 'as lembranças de vocês dois',
     lembrei: 'quantas vezes ' + ctx.pNick + ' pensou em ti', cartas: 'cartas pra hora certa',
     pergunta: 'cada um responde, depois vê a do outro', vales: 'dê e resgate vales um com o outro', roleta: 'não sabem aonde ir? gira!',
-    lembretes: 'um cuidando do outro', aparencia: 'só muda no seu celular'
+    lembretes: 'um cuidando do outro', aparencia: 'só muda no seu celular', retro: 'o que vocês viveram juntos', capsula: 'só abre no dia marcado'
   };
   const Screen = SCREENS[screen] || Home;
   const tabBtn = (t, icon, label, cls = '') => (

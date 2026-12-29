@@ -235,7 +235,7 @@ export function watchPhotos(cb) {
   const q = query(collection(db, 'couples', CID, 'photos'), orderBy('at', 'desc'), limit(400));
   return onSnapshot(q, (s) => cb(s.docs.map((d) => ({ id: d.id, ...d.data() }))), () => cb([]));
 }
-export async function addMidia(blob, info, onPct) {
+export async function addMidia(blob, info, onPct, avisa = true) {
   if (navigator.onLine === false) throw fail('sem internet agora. Tenta de novo quando conectar');
   const cid = CID, me = currentUid(), ref = doc(collection(db, 'couples', cid, 'photos')), n = Math.ceil(blob.size / PARTE);
   const c = await ate(getDoc(doc(db, 'couples', cid)), 20000);
@@ -257,7 +257,8 @@ export async function addMidia(blob, info, onPct) {
   const w = writeBatch(db);
   w.set(ref, { ...info, n, bytes: blob.size, by: me, at: Date.now() });
   w.update(doc(db, 'couples', cid), { midia: increment(blob.size) });
-  return soon(tell(w.commit(), 'foto', ref.id));
+  const p = w.commit();
+  return soon(avisa ? tell(p, 'foto', ref.id) : p);
 }
 export async function fetchMidia(p, onPct) {
   const cid = CID, ja = await lembra(p.id);
@@ -273,6 +274,7 @@ export async function fetchMidia(p, onPct) {
   await guarda(p.id, blob);
   return blob;
 }
+export const reagir = (id, r) => soon(updateDoc(doc(db, 'couples', CID, 'photos', id), { ['reacoes.' + currentUid()]: r ? { r, at: Date.now() } : deleteField() }));
 export function delMidia(p) {
   const w = writeBatch(db);
   w.delete(doc(db, 'couples', CID, 'photos', p.id));

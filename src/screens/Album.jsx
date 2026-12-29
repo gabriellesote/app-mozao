@@ -9,6 +9,7 @@ import { isNative } from '../native.js';
 import { escolheNaGaleria, cancelaEscolha, deArquivo } from '../midia.js';
 import { MON3 } from '../util.js';
 import { useAlvo } from '../alvo.js';
+import { Reacoes } from '../reacoes.jsx';
 
 const relogio = (s) => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
 const dia = (ms) => { const d = new Date(ms); return d.getDate() + ' ' + MON3[d.getMonth()]; };
@@ -175,6 +176,7 @@ export function Album({ ctx }) {
               <Carimbo at={p.at} />
               {p.cap && <p class="hand">{p.cap}</p>}
               <span class="rod"><Avatar person={p.by === myId ? me : partner} size={26} />{p.by === myId ? 'você guardou' : pNick + ' guardou'}</span>
+              <Reacoes key={'r' + p.id} mapa={p.reacoes} ctx={ctx} pode={p.by !== myId} onPick={(r) => D.reagir(p.id, r).catch((e) => toast(D.errMsg(e)))} />
             </div>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>

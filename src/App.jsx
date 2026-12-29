@@ -1,6 +1,6 @@
 // src/App.jsx
 // decide qual tela mostrar e mantém os dados do casal sincronizados
-import { useState, useEffect, useRef } from 'preact/hooks';
+import { useState, useEffect, useRef, useMemo } from 'preact/hooks';
 import { Sky, Svg, Sheet } from './ui.jsx';
 import Teclado from './Teclado.jsx';
 import { Auth, Connect, Waiting, Celebrate } from './Entrada.jsx';
@@ -26,6 +26,8 @@ export default function App() {
   const [partner, setPartner] = useState(null);
   const [love, setLove] = useState([]);
   const [photos, setPhotos] = useState([]);
+  // o que está numa cápsula ainda fechada não aparece no álbum, no histórico nem no resumo
+  const hojeK = dkey(), visiveis = useMemo(() => photos.filter((p) => !p.abre || p.abre <= hojeK), [photos, hojeK]);
   const [toastMsg, setToastMsg] = useState('');
   const [upd, setUpd] = useState(null);
   const [updOpen, setUpdOpen] = useState(false);
@@ -142,9 +144,14 @@ export default function App() {
     Object.entries(couple.rems || {}).forEach(([id, r]) => {
       if (r.to === me.id && r.from !== me.id && !prev.rems[id]) { next.rems = { ...next.rems, [id]: 1 }; if (Date.now() - (r.at || 0) < 86400000) alert('lembrete de ' + pNick, r.text, 'remn' + id); }
     });
+    // reações do outro às minhas fotos e respostas
+    [...visiveis.filter((p) => p.by === me.id).map((p) => ['f' + p.id, p.reacoes, 'sua lembrança', p.cap]), ...Object.entries(couple.reacoes || {}).map(([k, r]) => ['p' + k, r, 'sua resposta', ''])].forEach(([id, r, oque, txt]) => {
+      const q = ((r || {})[pId] || {}).at;
+      if (q && (prev.reac || {})[id] !== q) { next.reac = { ...next.reac, [id]: q }; if (Date.now() - q < 7 * 86400000) alert(pNick + ' reagiu à ' + oque, txt, 'reac' + id); }
+    });
     seen.current = next;
     localStorage.setItem(key, JSON.stringify(next));
-  }, [love, couple, pId, me && me.id]);
+  }, [love, couple, visiveis, pId, me && me.id]);
 
   // agenda notificações locais: lembretes pra mim e as do dia. Todas com o bichinho do par
   const par = partner ? bichoDe(partner) : null, cara = par ? par.b + par.c : '';
@@ -196,7 +203,7 @@ export default function App() {
   else if ((couple.members || []).length < 2) body = <Waiting me={me} couple={couple} />;
   else if (!partner) body = <Loading />;
   else if (!celebrated && !localStorage.getItem('ganka-welcomed-' + me.id)) body = <Celebrate me={me} partner={partner} onDone={() => { localStorage.setItem('ganka-welcomed-' + me.id, '1'); setCelebrated(true); }} />;
-  else body = <Main me={me} partner={partner} couple={couple} love={love} photos={photos} toast={toast}
+  else body = <Main me={me} partner={partner} couple={couple} love={love} photos={visiveis} guardadas={photos} toast={toast}
     update={upd ? { version: upd.version, open: () => setUpdOpen(true) } : null} checkNow={() => checkNow(true)} reschedule={() => setAgain((n) => n + 1)} />;
 
   return (

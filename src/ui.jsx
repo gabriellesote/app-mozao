@@ -144,10 +144,10 @@ export function Mascote({ me, partner }) {
 }
 
 // fala de uma pessoa: você à direita na cor forte, seu amor à esquerda, cada um com o seu bichinho
-export const Fala = ({ person, nome, meu, children }) => (
+export const Fala = ({ person, nome, meu, pe, children }) => (
   <div class={'fala' + (meu ? ' meu' : '')}>
     <Avatar person={person} size={38} />
-    <div><b>{nome}</b><div class="balao">{children}</div></div>
+    <div><b>{nome}</b><div class="balao">{children}</div>{pe}</div>
   </div>
 );
 

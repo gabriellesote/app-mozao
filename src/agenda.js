@@ -41,6 +41,8 @@ export function agenda({ couple, me, partner, pId, pNick }, agora = Date.now()) 
   }
   if (quer('mimos')) for (const [id, l] of Object.entries(couple.letters || {})) if (l.to === me.id && l.unlockAt && l.unlockAt >= hoje) add('carta' + id + l.unlockAt, l.unlockAt, '09:00', 'uma carta de ' + pNick + ' já pode ser aberta', l.title, 'cartas');
 
+  for (const [id, x] of Object.entries(couple.capsulas || {})) if (x.abre && x.abre >= hoje) add('capsula' + id + x.abre, x.abre, '09:00', 'a cápsula do tempo abriu!', x.title, 'capsula');
+
   // dias mais sensíveis do par, só se ele deixou avisar. O texto não conta o motivo
   const c = quer('cuidado') && divide(partner) && ciclo(couple.logs, pId, hoje);
   if (c) {

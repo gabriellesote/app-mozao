@@ -23,11 +23,11 @@ const fase = (dia, dura, total) => (dia <= dura ? 'menstruacao' : dia > total - 
 
 // quanto cada humor costuma aparecer em cada fase, antes de conhecer a pessoa. Os registros dela vão tomando o lugar disto
 const COMUM = {
-  menstruacao: { 'pouca energia': 45, 'sensível': 40, 'irritada': 25, 'desanimada': 25, 'triste': 20, 'calma': 20 },
+  menstruacao: { 'pouca energia': 45, 'sensível': 40, 'manhosa': 30, 'carente': 20, 'preguiçosa': 20, 'irritada': 25, 'desanimada': 25, 'triste': 20, 'calma': 20 },
   depois: { 'feliz': 40, 'energética': 35, 'calma': 35, 'alegre': 30 },
-  meio: { 'energética': 40, 'feliz': 40, 'alegre': 35, 'calma': 30 },
+  meio: { 'energética': 40, 'feliz': 40, 'alegre': 35, 'calma': 30, 'apaixonada': 25 },
   segunda: { 'calma': 35, 'feliz': 30, 'pouca energia': 25, 'sensível': 20 },
-  tpm: { 'sensível': 45, 'irritada': 40, 'mudanças de humor': 35, 'pouca energia': 35, 'ansiosa': 30, 'triste': 25, 'desanimada': 25 }
+  tpm: { 'sensível': 45, 'irritada': 40, 'manhosa': 30, 'carente': 30, 'compulsiva': 20, 'estressada': 20, 'mudanças de humor': 35, 'pouca energia': 35, 'ansiosa': 30, 'triste': 25, 'desanimada': 25 }
 };
 const PESO = 6; // o "comum" vale como 6 dias registrados
 

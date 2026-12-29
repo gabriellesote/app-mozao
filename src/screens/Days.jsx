@@ -7,10 +7,11 @@ import * as D from '../data.js';
 import { MONTHS, MON3, WEEK, pad, dkey, parseKey, addDays, fmtShort } from '../util.js';
 import { questionFor } from '../seed.js';
 import { Px, iconOf } from '../regicons.jsx';
-import { HUMOR_F, HUMOR_M, cartasPara, nomeHumor } from '../humores.js';
+import { gruposDe, DIA, cartasPara, nomeHumor } from '../humores.js';
 import { ciclo, comecos, divide, sensivel, mimoDo, recado } from '../ciclo.js';
 import { historico } from '../historico.js';
 import { useAlvo, irPara } from '../alvo.js';
+import { Reacoes } from '../reacoes.jsx';
 import { Remedios, medLabel } from '../remedios.jsx';
 
 // dia escolhido, compartilhado entre calendário e registro
@@ -25,7 +26,7 @@ const CatIcon = ({ n, w }) => (n ? <Px n={n} w={w} /> : <span style={{ width: w,
 // o que já foi marcado em cada parte
 function filled(day, myId) {
   const L = (day || {})[myId] || {}, len = (a) => (a || []).length > 0;
-  return { humor: len(L.humor), corpo: len(L.sint), ciclo: !!L.fluxo || len(L.sec), nos: len(((day || {}).casal || {}).sexo) || !!L.libido,
+  return { humor: len(L.humor) || len(L.dia), corpo: len(L.sint), ciclo: !!L.fluxo || len(L.sec), nos: len(((day || {}).casal || {}).sexo) || !!L.libido,
     remedios: len(L.occ) || Object.values(L.meds || {}).some(Boolean) };
 }
 // opções que não combinam com nenhuma outra
@@ -33,8 +34,6 @@ const ALONE = ['não fizemos', 'tudo bem', 'sem secreção'];
 const bleeds = (logs, k, ids) => ids.some((id) => { const x = ((logs[k] || {})[id] || {}).fluxo; return x && x !== 'escape'; });
 
 const REG = {
-  humorF: HUMOR_F,
-  humorM: HUMOR_M,
   sint: ['tudo bem', 'dor de cabeça', 'fadiga', 'insônia', 'acne', 'dor nas costas', 'náusea', 'desejos', 'inchaço'],
   sintC: ['cólicas', 'seios sensíveis', 'dor abdominal'],
   libido: ['libido alta', 'libido neutra', 'libido baixa'],
@@ -54,7 +53,8 @@ function dayInfo(ctx, key) {
     if (p && p.birthday && p.birthday.slice(5) === key.slice(5)) ev.push({ t: 'aniversário ' + (p.id === me.id ? 'seu' : 'de ' + ctx.pName), kind: 'aniversário', color: '#F5A06E', cake: true });
   });
   Object.values(couple.rems || {}).forEach((r) => { if (r.date === key) ev.push({ t: r.text, kind: 'lembrete pra ' + ctx.nameOf(r.to) + ' · ' + r.time, color: '#7552C9', bell: true }); });
-  Object.entries(couple.letters || {}).forEach(([id, l]) => { if (l.unlockAt === key) ev.push({ t: l.title, kind: 'carta que abre neste dia', env: id }); });
+  Object.entries(couple.letters || {}).forEach(([id, l]) => { if (l.unlockAt === key) ev.push({ t: l.title, kind: 'carta que abre neste dia', ic: 'envelope', env: ['cartas', id] }); });
+  Object.entries(couple.capsulas || {}).forEach(([id, c]) => { if (c.abre === key && key >= dkey()) ev.push({ t: c.title, kind: 'cápsula do tempo que abre neste dia', ic: 'capsula', env: ['capsula', id] }); });
   return ev;
 }
 
@@ -129,7 +129,7 @@ export function Calendario({ ctx }) {
   const summarize = (who) => {
     const L = (logs[sel] || {})[who] || {}, meds = (couple.meds || {})[who] || {};
     const took = Object.entries(L.meds || {}).filter(([k, v]) => v && (typeof v === 'string' || meds[k])).map(([k, v]) => (typeof v === 'string' ? v : medLabel(meds[k]))).concat(L.occ || []);
-    return [['humor', L.humor], ['corpo', L.sint], ['ciclo', [...(L.fluxo ? ['fluxo ' + L.fluxo] : []), ...(L.sec || [])]], ['libido', L.libido ? [L.libido] : []], ['nós dois', L.sexo], ['remédios', took]]
+    return [['humor', L.humor], ['o dia', L.dia], ['corpo', L.sint], ['ciclo', [...(L.fluxo ? ['fluxo ' + L.fluxo] : []), ...(L.sec || [])]], ['libido', L.libido ? [L.libido] : []], ['nós dois', L.sexo], ['remédios', took]]
       .filter(([, l]) => l && l.length);
   };
   const ids = [myId, pId].filter(Boolean), done = filled(logs[sel], myId);
@@ -190,6 +190,7 @@ export function Calendario({ ctx }) {
           <span><i class="tem" style={{ position: 'static' }} />tem história</span>
           <span><Svg n="heart" w={12} color="#E0245E" />intimidade</span><span><Svg n="star" w={12} color="var(--strong)" />data</span><span><Svg n="bell" w={12} color="#7552C9" />lembrete</span>
         </div>
+        {y + '-' + pad(m + 1) <= today.slice(0, 7) && <button class="link" style={{ alignSelf: 'center' }} onClick={() => irPara(nav, 'retro', y + '-' + pad(m + 1))}>ver o resumo de {MONTHS[m]}</button>}
       </div>
 
       <div class="card" style={{ padding: 12, display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -201,8 +202,8 @@ export function Calendario({ ctx }) {
         <button class="btn-dash" style={{ width: 'auto', flex: 'none', height: 40, padding: '0 10px', fontSize: 13, gap: 6 }} aria-label="data importante" onClick={() => setEvOpen(true)}><Svg n="plus" w={11} />data</button>
         </div>
         {events.length > 0 && <div style={{ margin: '-4px 0' }}>{events.map((e, i) => (
-          <div key={i} class="row" role={e.env ? 'button' : undefined} onClick={e.env ? () => irPara(nav, 'cartas', e.env) : undefined} style={{ minHeight: 46, padding: '3px 0' }}>
-            <span class="tile" style={{ width: 36, height: 36 }}><Pix src={e.env ? IC.envelope : e.cake ? IC.party : e.bell ? IC.bell : e.gold ? IC.trophy : IC.star} w={22} /></span>
+          <div key={i} class="row" role={e.env ? 'button' : undefined} onClick={e.env ? () => irPara(nav, ...e.env) : undefined} style={{ minHeight: 46, padding: '3px 0' }}>
+            <span class="tile" style={{ width: 36, height: 36 }}><Pix src={e.env ? IC[e.ic] : e.cake ? IC.party : e.bell ? IC.bell : e.gold ? IC.trophy : IC.star} w={22} /></span>
             <span class="tx" style={{ gap: 0 }}><b>{e.t}</b><span>{e.kind}</span></span>
           </div>
         ))}</div>}
@@ -287,7 +288,6 @@ export function Registro({ ctx }) {
   };
   const sunday = addDays(sel, -sd.getDay()), today = dkey();
   const goWeek = (n) => { const k = addDays(sel, n); setSel(k > today ? today : k); };
-  const ela = me.pronoun !== 'ele';
 
   // cartão com opções em desenho; quem = de quem é o registro
   const section = (title, hint, field, opts, single, quem = myId) => {
@@ -298,7 +298,7 @@ export function Registro({ ctx }) {
       setField(field, ALONE.includes(o) ? [o] : [...(cur || []).filter((v) => !ALONE.includes(v)), o], quem);
     };
     return (
-      <div key={field} class="card in" style={{ padding: 12, display: 'flex', flexDirection: 'column', gap: 10 }}>
+      <div key={field + title} class="card in" style={{ padding: 12, display: 'flex', flexDirection: 'column', gap: 10 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}>
           <span class="h" style={{ fontSize: 18 }}>{title}</span><span style={{ fontSize: 12.5, textAlign: 'right' }}>{hint}</span>
         </div>
@@ -335,7 +335,7 @@ export function Registro({ ctx }) {
           </button>
         ))}
       </div>
-      {cat === 'humor' && section('humor', 'como você se sentiu', 'humor', ela ? REG.humorF : REG.humorM)}
+      {cat === 'humor' && gruposDe(me.pronoun).map(([nome, l], i) => section(nome, i ? '' : 'como você se sentiu', 'humor', l))}
       {cat === 'humor' && sel === today && cartasPara(couple, myId, L.humor || [], today).slice(0, 3).map((l) => (
         <button key={l.id} class="card in" onClick={() => irPara(nav, 'cartas', l.id)} style={{ padding: 12, display: 'flex', alignItems: 'center', gap: 12, textAlign: 'left', color: 'var(--deep)', boxShadow: '0 0 0 3px var(--accent)' }}>
           <span class="tile"><Pix src={IC.envHeart} w={28} /></span>
@@ -343,6 +343,7 @@ export function Registro({ ctx }) {
           <Svg n="next" w={9} />
         </button>
       ))}
+      {cat === 'humor' && section('como foi o dia', 'nem tudo é humor', 'dia', DIA)}
       {cat === 'corpo' && section('sintomas', 'o corpo hoje', 'sint', me.cycles ? REG.sint.concat(REG.sintC) : REG.sint)}
       {cat === 'ciclo' && [section('menstruação', 'fluxo de hoje', 'fluxo', REG.fluxo, true), section('secreção vaginal', 'opcional', 'sec', REG.sec)]}
       {cat === 'nos' && [section('sexo e intimidade', 'vale pros dois', 'sexo', REG.sexo, false, 'casal'), section('sua libido', 'escolha uma', 'libido', REG.libido, true)]}
@@ -412,6 +413,8 @@ export function Pergunta({ ctx }) {
   const [inp, setInp] = useState('');
   const answered = !!a[myId];
   const answer = async () => { const v = inp.trim(); if (!v) return; await D.patchCouple({ ['answers.' + today + '.' + myId]: v }, ['pergunta', today]); setInp(''); };
+  // reacoes.<dia>.<quem reagiu>: sempre à resposta do outro
+  const reacao = (k, dele) => { const r = (couple.reacoes || {})[k] || {}, id = dele ? myId : pId; return <Reacoes mapa={r[id] ? { [id]: r[id] } : {}} ctx={ctx} pode={dele} onPick={(x) => D.patchCouple({ ['reacoes.' + k + '.' + myId]: x ? { r: x, at: Date.now() } : D.delField() })} />; };
   const [pedida, alvo] = useAlvo('pergunta');
   const past = Object.entries(couple.answers || {}).filter(([k, v]) => k < today && ((v[myId] && v[pId]) || (k === pedida && v[myId]))).sort((x, y) => y[0].localeCompare(x[0]));
   const [ate, setAte] = useState(Math.max(10, past.findIndex(([k]) => k === pedida) + 1));
@@ -430,8 +433,8 @@ export function Pergunta({ ctx }) {
           </>
         ) : (
           <>
-            <Fala meu person={me} nome="você">{a[myId]}</Fala>
-            <Fala person={partner} nome={pNick}>{a[pId] || <i>{pNick} ainda não respondeu. Quando responder, aparece aqui.</i>}</Fala>
+            <Fala meu person={me} nome="você" pe={reacao(today, false)}>{a[myId]}</Fala>
+            <Fala person={partner} nome={pNick} pe={a[pId] && reacao(today, true)}>{a[pId] || <i>{pNick} ainda não respondeu. Quando responder, aparece aqui.</i>}</Fala>
           </>
         )}
       </div>
@@ -449,8 +452,8 @@ export function Pergunta({ ctx }) {
         <div key={k} ref={k === pedida ? alvo : null} class="card-flat conversa">
           <span class="label">{fmtShort(k)}</span>
           <span class="h" style={{ fontSize: 18, lineHeight: 1.2 }}>{questionFor(k)}</span>
-          <Fala meu person={me} nome="você">{v[myId]}</Fala>
-          <Fala person={partner} nome={pNick}>{v[pId] || <i>não respondeu</i>}</Fala>
+          <Fala meu person={me} nome="você" pe={reacao(k, false)}>{v[myId]}</Fala>
+          <Fala person={partner} nome={pNick} pe={v[pId] && reacao(k, true)}>{v[pId] || <i>não respondeu</i>}</Fala>
         </div>
       ))}
       {past.length > ate && <button class="link" onClick={() => setAte(ate + 20)}>ver respostas mais antigas</button>}

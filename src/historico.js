@@ -27,14 +27,19 @@ export function historico({ couple, photos, myId, pId, pNick }) {
     add(v.redeemedAt, 'gift', nome(v.to) + ' resgatou um vale', v.title, 'vales', id);
   });
   cada(couple.rems, (id, r) => {
-    if (r.from === pId && r.to === pId) return; // lembrete do outro pra si mesmo não interessa aqui
+    if ((r.from === pId && r.to === pId) || r.auto === 'capsula') return; // lembrete do outro pra si mesmo não interessa aqui
     add(r.at, 'bell', nome(r.from) + (r.auto ? ' pediu um carinho extra' : ' criou um lembrete'), r.text, 'lembretes', id);
     if (r.done) add(r.doneAt, 'bell', nome(r.to) + ' cumpriu um lembrete', r.text, 'lembretes', id);
   });
   cada(couple.bucket, (id, b) => {
     // antes da 1.7 a hora de criação ficava só na ordem da lista
     if (b.by) add(b.at || (b.order > 1e12 ? b.order : 0), 'sparkle', nome(b.by) + ' quer fazer junto', b.title, 'juntos', id);
-    if (b.done) add(b.doneAt, 'sparkle', 'vocês fizeram juntos', b.title, 'juntos', id);
+    if (b.done) add(b.doneAt, 'sparkle', 'vocês fizeram juntos', b.title, 'juntos', id, { feito: true });
+  });
+  cada(couple.capsulas, (id, c) => {
+    add(c.at, 'capsula', nome(c.by) + ' criou uma cápsula do tempo', c.title, 'capsula', id);
+    cada(c.partes, (uid, p) => { if (uid !== c.by) add(p.at, 'capsula', nome(uid) + ' guardou algo na cápsula', c.title, 'capsula', id); });
+    if (c.abre <= dkey()) add(c.abre, 'capsula', 'a cápsula do tempo abriu', c.title, 'capsula', id);
   });
   cada(couple.ach, (id, a) => { if (!a.locked && !a.approx) add(a.date, 'trophy', 'conquista de vocês', a.title, 'conquistas', id); });
   cada(couple.places, (id, p) => add(p.at, 'flower', nome(p.by) + ' colocou um lugar na roleta', p.name, 'roleta', id));
